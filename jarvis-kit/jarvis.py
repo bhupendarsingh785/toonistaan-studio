@@ -2814,6 +2814,22 @@ PERSONA_FILE = os.path.join(JARVIS_DIR, "persona.txt")
 SERVE_MODE = {"on": False}
 
 
+def compact_prompt(cfg, mem):
+    """Local model ke liye chhota prompt - speed ke liye."""
+    user = cfg.get("user_name", "Boss")
+    facts = mem.get("facts", [])[-4:]
+    hist = mem.get("history", [])[-3:]
+    lines = ["Tum %s ho - Hinglish AI assistant, ladki ki awaaz, insaan jaisi." % cfg.get("name", "Jarvis"),
+             "User: %s" % user,
+             "Yaadein: " + ("; ".join(facts) if facts else "kuch nahi"),
+             "Baat-cheet:"]
+    for h in hist:
+        lines.append("%s: %s" % ("User" if h.get("role") == "user" else "Tum",
+                                 str(h.get("text", ""))[:120]))
+    lines.append("Ab chhota Hinglish jawab do (1-2 line). Sirf jawab, koi soch nahi.")
+    return "\n".join(lines)
+
+
 def system_prompt(cfg, mem):
     name = cfg.get("name", "Jarvis")
     user = cfg.get("user_name", "Boss")
