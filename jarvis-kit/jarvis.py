@@ -75,6 +75,7 @@ DEFAULT_CONFIG = {
     "openrouter_model": "meta-llama/llama-3.3-70b-instruct:free",
     "provider_timeout": 10,
     "turn_budget": 12,
+    "auto_brain": True,          # khud decide kare kaunsa dimaag
     "race": True,                # saare providers ek saath (jo pehle aaye)
     "race_timeout": 9,
     "ui_timeout": 26,
@@ -3021,6 +3022,7 @@ def data_context(query, cfg, k=None):
 
 
 PROVIDER_STATS = {}
+DECISION = {"why": "", "order": []}
 
 
 def _one_provider(prov, cfg, mem, user_part, key, extra, out, lock_s):
@@ -3059,6 +3061,64 @@ def _one_provider(prov, cfg, mem, user_part, key, extra, out, lock_s):
         log("race %s fail: %s" % (prov, str(exc)[:60]))
 
 
+def brain_choice(text, cfg):
+    """JARVIS ka apna faisla: kis dimaag se jawab de. (order, reason)"""
+    text = (text or "").strip()
+    low = text.lower()
+    st = state_load()
+    body = body_read()
+    order = [p.strip() for p in str(cfg.get("providers", "")).split(",") if p.strip()]
+    if not order:
+        order = ["gemini", "groq", "openrouter", "local"]
+    have_cloud = cloud_ready(cfg)
+    reason = []
+
+    # 1. internet nahi to local hi ek raasta
+    if not body.get("net"):
+        return ["local"], "internet nahi hai - apna local model"
+
+    # 2. data ka sawaal hai to local (data phone me hai) - agar energy theek ho
+    if data_context(text, cfg) and (body.get("battery") or 100) > 25:
+        if cfg.get("allow_local", True):
+            return ["local", "gemini", "groq"], "sawaal aapke data ka hai - local model se (data phone me hai)"
+
+    # 3. bahut chhota sawaal (hello, haan, theek) - sabse tez jo chala ho
+    if len(text) < 25:
+        best = None
+        best_t = 9e9
+        for pv in order:
+            stt = PROVIDER_STATS.get(pv)
+            if pv == "local":
+                continue
+            if stt and stt["ok"] and stt["last"] < best_t:
+                best, best_t = pv, stt["last"]
+        if best:
+            return [best] + [x for x in order if x != best], "chhota sawaal - %s sabse tez tha (%.1fs)" % (best, best_t)
+
+    # 4. battery kam + charge par nahi -> halka raasta
+    bat = body.get("battery")
+    if bat is not None and bat < 20 and not body.get("charging"):
+        return [x for x in order if x != "local"] + ["local"], "battery %d%% - local model bhaari padega" % bat
+
+    # 5. garam phone
+    if body.get("temp") and body["temp"] > 42:
+        return [x for x in order if x != "local"] + ["local"], "phone garam hai (%.0fC) - local nahi" % body["temp"]
+
+    # 6. mood/stress ka asar
+    if st.get("energy", 1) < 0.25:
+        reason.append("meri energy kam hai")
+
+    # 7. jo provider pichhli baar chala, use aage
+    best = LAST_PROVIDER.get("name", "").replace("+race", "").strip()
+    if best in order and best != "local":
+        order = [best] + [x for x in order if x != best]
+        reason.append("%s pichhli baar chala" % best)
+    if not have_cloud:
+        order = ["local"]
+        reason.append("koi cloud key nahi")
+    return order, ("; ".join(reason) if reason else "saare raaste try - jo pehle aaye")
+
+
 def ask_race(cfg, mem, user_part, key, extra=None, timeout=9):
     """SAB providers ko EK SAATH bhejo - jo pehle jawab de wahi jeete."""
     order = [p.strip() for p in str(cfg.get("providers", "")).split(",") if p.strip()]
@@ -3093,12 +3153,14 @@ def ask_race(cfg, mem, user_part, key, extra=None, timeout=9):
 
 def ask_remote(cfg, mem, user_part, key, extra=None):
     """Gemini -> Groq -> OpenRouter -> local, jo pehle chale."""
-    order = [p.strip() for p in str(cfg.get("providers",
-             "gemini,groq,openrouter,local")).split(",") if p.strip()]
-    # jo provider pichhli baar chala tha use pehle rakho
-    best = LAST_PROVIDER.get("name", "").replace("+race", "").strip()
-    if best in order and best != "local":
-        order = [best] + [x for x in order if x != best]
+    if cfg.get("auto_brain", True):
+        order, why = brain_choice(user_part if isinstance(user_part, str) else "", cfg)
+        DECISION["why"] = why
+        DECISION["order"] = order
+        log("faisla: %s (%s)" % (",".join(order[:3]), why))
+    else:
+        order = [p.strip() for p in str(cfg.get("providers",
+                 "gemini,groq,openrouter,local")).split(",") if p.strip()]
     text_part = user_part if isinstance(user_part, str) else ""
     dctx = data_context(text_part, cfg)
     if dctx:
@@ -3854,6 +3916,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --vault-clean  duplicate file hatao aur index saaf karo
   python jarvis.py --deep "topic" [--project] [--include] [--push]
                                   bada research: report + project + apne andar tool + GitHub
+  python jarvis.py --decide "sawaal"  kis dimaag se jawab dega (aur kyun)
   python jarvis.py --probe          har provider ko test karo (kya fail hai)
   python jarvis.py --state          andar ki haalat (mood, energy, shareer)
   python jarvis.py --feel praised   bhaav badlo (success/fail/praised/scolded/rest)
@@ -5390,6 +5453,14 @@ def main(argv):
         except OSError:
             pass
         print("%s key save ho gayi (%d bytes): %s" % (prov, len(k), path))
+        return 0
+    if argv[0] == "--decide":
+        cfg = load_config()
+        q = " ".join(argv[1:]).strip() or "hello"
+        order, why = brain_choice(q, cfg)
+        print("Sawaal: %s" % q)
+        print("Mera faisla: %s" % " -> ".join(order))
+        print("Kyun: %s" % why)
         return 0
     if argv[0] == "--probe":
         cfg = load_config()
