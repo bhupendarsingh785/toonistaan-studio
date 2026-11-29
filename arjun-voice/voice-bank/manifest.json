@@ -1,0 +1,272 @@
+[
+ {
+  "id": "char01",
+  "file": "char01.wav",
+  "source": "Bhaktivedanta-Narayana5_0.mp3",
+  "rms": 0.3401,
+  "sil": 0.032,
+  "f0": 291,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char02",
+  "file": "char02.wav",
+  "source": "www.VintageSense.com-Vintage-Indian-Music-36_1.mp3",
+  "rms": 0.3197,
+  "sil": 0.029,
+  "f0": 242,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char03",
+  "file": "char03.wav",
+  "source": "TeriMeriKahaaniGabbarIsBack320KbpsSongspk.name_201605_1.mp3",
+  "rms": 0.2764,
+  "sil": 0.031,
+  "f0": 256,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char04",
+  "file": "char04.wav",
+  "source": "DawahWorkshopSeriesEP01_1.mp3",
+  "rms": 0.2753,
+  "sil": 0.029,
+  "f0": 152,
+  "type": "aadmi"
+ },
+ {
+  "id": "char05",
+  "file": "char05.wav",
+  "source": "HindiBhajans-shriHariOmSharanJi_0.mp3",
+  "rms": 0.2756,
+  "sil": 0.039,
+  "f0": 147,
+  "type": "aadmi"
+ },
+ {
+  "id": "char06",
+  "file": "char06.wav",
+  "source": "Paksindh_0.mp3",
+  "rms": 0.2673,
+  "sil": 0.035,
+  "f0": 167,
+  "type": "aadmi"
+ },
+ {
+  "id": "char07",
+  "file": "char07.wav",
+  "source": "rabieaaa2016_yahoo_232366002_201505_1.mp3",
+  "rms": 0.3036,
+  "sil": 0.099,
+  "f0": 168,
+  "type": "aadmi"
+ },
+ {
+  "id": "char08",
+  "file": "char08.wav",
+  "source": "khaledRashedmp3_1.mp3",
+  "rms": 0.2531,
+  "sil": 0.034,
+  "f0": 145,
+  "type": "aadmi"
+ },
+ {
+  "id": "char09",
+  "file": "char09.wav",
+  "source": "quraninpushto_1.mp3",
+  "rms": 0.2788,
+  "sil": 0.088,
+  "f0": 133,
+  "type": "aadmi"
+ },
+ {
+  "id": "char10",
+  "file": "char10.wav",
+  "source": "quraninkurdish_0.mp3",
+  "rms": 0.2481,
+  "sil": 0.06,
+  "f0": 229,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char11",
+  "file": "char11.wav",
+  "source": "hara-hara-shambhu_0.mp3",
+  "rms": 0.2033,
+  "sil": 0.046,
+  "f0": 94,
+  "type": "bhaari"
+ },
+ {
+  "id": "char12",
+  "file": "char12.wav",
+  "source": "adkar_up_by_ayoub-islam_0.mp3",
+  "rms": 0.2074,
+  "sil": 0.064,
+  "f0": 205,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char13",
+  "file": "char13.wav",
+  "source": "HindiBhajans-anoopJalotaJi_1.mp3",
+  "rms": 0.1954,
+  "sil": 0.039,
+  "f0": 246,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char14",
+  "file": "char14.wav",
+  "source": "CMMugsyCalamWaroftheWorlds_1_1.mp3",
+  "rms": 0.2832,
+  "sil": 0.208,
+  "f0": 174,
+  "type": "aadmi"
+ },
+ {
+  "id": "char15",
+  "file": "char15.wav",
+  "source": "GetHereBySexypurple_1.mp3",
+  "rms": 0.19,
+  "sil": 0.046,
+  "f0": 198,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char16",
+  "file": "char16.wav",
+  "source": "best-of-2014-bollywood-songs_1.mp3",
+  "rms": 0.1887,
+  "sil": 0.047,
+  "f0": 219,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char17",
+  "file": "char17.wav",
+  "source": "HindiBhajanmp3-HanumanChalisaAartiyaan_1.mp3",
+  "rms": 0.1874,
+  "sil": 0.057,
+  "f0": 186,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char18",
+  "file": "char18.wav",
+  "source": "Darse_Tirmidhi_by_Molana_Muhammad_Musa_Ruhani_Bazi_1.mp3",
+  "rms": 0.2038,
+  "sil": 0.098,
+  "f0": 184,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char19",
+  "file": "char19.wav",
+  "source": "HindiBhajansMp3-meeraKrishnaBhajan_0.mp3",
+  "rms": 0.1747,
+  "sil": 0.076,
+  "f0": 221,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char20",
+  "file": "char20.wav",
+  "source": "es-dhammo-sanantano_1.mp3",
+  "rms": 0.1893,
+  "sil": 0.139,
+  "f0": 254,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char21",
+  "file": "char21.wav",
+  "source": "har-zamana-mere-huzur-ka-hai_202005_2.mp3",
+  "rms": 0.1658,
+  "sil": 0.094,
+  "f0": 205,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char22",
+  "file": "char22.wav",
+  "source": "eotrbhairava_1.mp3",
+  "rms": 0.1519,
+  "sil": 0.073,
+  "f0": 75,
+  "type": "bhaari"
+ },
+ {
+  "id": "char23",
+  "file": "char23.wav",
+  "source": "Eotr-BlueMoon_1.mp3",
+  "rms": 0.1421,
+  "sil": 0.059,
+  "f0": 137,
+  "type": "aadmi"
+ },
+ {
+  "id": "char24",
+  "file": "char24.wav",
+  "source": "Golden-Age-Music_1.mp3",
+  "rms": 0.1331,
+  "sil": 0.06,
+  "f0": 187,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char25",
+  "file": "char25.wav",
+  "source": "Bharat-film-music_1.mp3",
+  "rms": 0.1259,
+  "sil": 0.065,
+  "f0": 106,
+  "type": "aadmi"
+ },
+ {
+  "id": "char26",
+  "file": "char26.wav",
+  "source": "dli.akashvani.sangeet.13_1.mp3",
+  "rms": 0.1295,
+  "sil": 0.088,
+  "f0": 190,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char27",
+  "file": "char27.wav",
+  "source": "hindi-audio-sex-story-kirayedar-ladkon-chut-gand_1.mp3",
+  "rms": 0.1487,
+  "sil": 0.171,
+  "f0": 232,
+  "type": "aurat/baccha"
+ },
+ {
+  "id": "char28",
+  "file": "char28.wav",
+  "source": "rabieaaa2017_yahoo_5335455898_0.mp3",
+  "rms": 0.194,
+  "sil": 0.288,
+  "f0": 167,
+  "type": "aadmi"
+ },
+ {
+  "id": "char29",
+  "file": "char29.wav",
+  "source": "hauser_wor2221_0.mp3",
+  "rms": 0.1198,
+  "sil": 0.096,
+  "f0": 160,
+  "type": "aadmi"
+ },
+ {
+  "id": "char30",
+  "file": "char30.wav",
+  "source": "tha-jiska-intezar-wo-mah-e-ramadan-aagaya_202005_1.mp3",
+  "rms": 0.1214,
+  "sil": 0.105,
+  "f0": 140,
+  "type": "aadmi"
+ }
+]
