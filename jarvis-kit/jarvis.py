@@ -73,7 +73,8 @@ DEFAULT_CONFIG = {
     "providers": "gemini,groq,openrouter,local",   # is order me try karega
     "groq_model": "llama-3.3-70b-versatile",
     "openrouter_model": "meta-llama/llama-3.3-70b-instruct:free",
-    "provider_timeout": 25,
+    "provider_timeout": 10,
+    "turn_budget": 15,
     "speed": "balanced",         # fast | balanced | quality
     "brain": "gemini",           # gemini | local  (local = phone me hi model, zero internet, zero paisa)
     "local_model": "",          # khaali = <folder>/models/model.gguf
@@ -2996,6 +2997,7 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
     if dctx:
         extra = (extra + "\n\n" + dctx) if extra else dctx
     last_err = ""
+    deadline = time.time() + float(cfg.get("turn_budget", 15))
     LAST_PROVIDER["trace"] = []
     if text_part and load_provider_key("groq") and key and not extra \
             and not any(k in str(cfg.get("providers", "")) for k in ("openrouter,",)):
@@ -3008,6 +3010,9 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
         PROVIDER_COOL.clear()
         active = order
     for prov in active:
+        if time.time() > deadline and prov != "local":
+            log("budget khatam - %s skip" % prov)
+            continue
         t_prov = time.time()
         try:
             if prov == "local":
@@ -3092,6 +3097,7 @@ def ask_model(cfg, mem, user_part, key, extra=None):
 
 
 def ask_gemini(cfg, mem, user_part, key, extra=None):
+    _tmo = float((cfg or {}).get("provider_timeout", 9))
     contents = []
     for turn in mem.get("history", [])[-int(cfg.get("max_history", 8)):]:
         role = "user" if turn.get("role") == "user" else "model"
@@ -3898,8 +3904,18 @@ async function send(text, fromVoice){
   bub(text,'me'); $('#txt').value='';
   const th=bub('soch rahi hoon...','bot','think'); const t0=Date.now();
   try{
-    const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({text, voice: !!fromVoice})});
+    const ctl=new AbortController();
+    const timer=setTimeout(()=>ctl.abort(), 22000);
+    let r;
+    try{
+      r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({text, voice: !!fromVoice}), signal: ctl.signal});
+    }catch(err){
+      clearTimeout(timer); busy=false;
+      addBubble('Jawab nahi aaya (' + (err.name==='AbortError'?'time out':'error') + '). Dobara bolo.', 'bot');
+      return;
+    }
+    clearTimeout(timer);
     const j=await r.json(); th.remove();
     if(j.say){bub(j.say,'bot'); tm(((Date.now()-t0)/1000).toFixed(1)+' · '+(j.provider||'?')); say(j.say);}
     if(j.pending){$('#pv').textContent=j.preview||'';$('#pend').classList.add('on');}
@@ -5665,18 +5681,24 @@ def main(argv):
             cfg["groq_model"] = "llama-3.1-8b-instant"
             cfg["tts"] = "phone"
             cfg["max_history"] = 6
-            cfg["provider_timeout"] = 12
+            cfg["provider_timeout"] = 8
+            cfg["turn_budget"] = 10
+            cfg["local_timeout"] = 22
         elif want == "balanced":
             cfg["providers"] = "groq,gemini,openrouter,local"
             cfg["groq_model"] = "llama-3.3-70b-versatile"
             cfg["tts"] = "auto"
             cfg["max_history"] = 8
-            cfg["provider_timeout"] = 25
+            cfg["provider_timeout"] = 10
+            cfg["turn_budget"] = 15
+            cfg["local_timeout"] = 28
         else:
             cfg["providers"] = "gemini,groq,openrouter,local"
             cfg["tts"] = "gemini"
             cfg["max_history"] = 12
-            cfg["provider_timeout"] = 40
+            cfg["provider_timeout"] = 12
+            cfg["turn_budget"] = 18
+            cfg["local_timeout"] = 30
         save_config(cfg)
         print("Speed = %s" % want)
         for k in ("providers", "groq_model", "tts", "max_history", "provider_timeout"):
