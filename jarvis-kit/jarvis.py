@@ -1781,8 +1781,8 @@ def start_llama(cfg):
     if not binary:
         return False, ("engine (llama-server) nahi mila - chalao: bash install_engine.sh "
                        "(ready-made binary, compile nahi)")
-    threads = max(2, min(6, os.cpu_count() or 4))
-    nctx = int(cfg.get("n_ctx", 4096))
+    threads = int(cfg.get("n_threads", 4)) or max(2, min(6, os.cpu_count() or 4))
+    nctx = int(cfg.get("n_ctx", 512))
     port = str(llama_port(cfg))
     attempts = [
         [binary, "-m", model, "-c", str(nctx), "--host", "127.0.0.1", "--port", port,
@@ -3746,6 +3746,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --vault-clean  duplicate file hatao aur index saaf karo
   python jarvis.py --deep "topic" [--project] [--include] [--push]
                                   bada research: report + project + apne andar tool + GitHub
+  python jarvis.py --probe          har provider ko test karo (kya fail hai)
   python jarvis.py --state          andar ki haalat (mood, energy, shareer)
   python jarvis.py --feel praised   bhaav badlo (success/fail/praised/scolded/rest)
   python jarvis.py --agent new "Naam" "role"    naya agent banao
@@ -5244,6 +5245,43 @@ def main(argv):
         except OSError:
             pass
         print("%s key save ho gayi (%d bytes): %s" % (prov, len(k), path))
+        return 0
+    if argv[0] == "--probe":
+        cfg = load_config()
+        print("PROVIDER PROBE (chhota test)\n")
+        gkey = load_provider_key("groq")
+        okey = load_provider_key("openrouter")
+        gk = load_key()
+        print("  groq key      : %s" % ("hai (%d char)" % len(gkey) if gkey else "NAHI"))
+        print("  gemini key    : %s" % ("hai (%d char)" % len(gk) if gk else "NAHI"))
+        print("  openrouter key: %s\n" % ("hai (%d char)" % len(okey) if okey else "NAHI"))
+        msgs = [{"role": "user", "content": "Say OK"}]
+        for prov in ("groq", "openrouter"):
+            pk = gkey if prov == "groq" else okey
+            if not pk:
+                print("  %-11s: key nahi" % prov)
+                continue
+            t0 = time.time()
+            try:
+                raw = openai_chat(prov, msgs, cfg, pk, timeout=10)
+                dt = time.time() - t0
+                if raw:
+                    print("  %-11s: OK %.1fs -> %s" % (prov, dt, str(raw)[:40]))
+                else:
+                    print("  %-11s: FAIL %.1fs -> %s" % (prov, dt, PROVIDER_ERR.get(prov, "?")[:120]))
+            except Exception as exc:
+                print("  %-11s: ERROR %.1fs -> %s" % (prov, time.time() - t0, str(exc)[:100]))
+        if gk:
+            t0 = time.time()
+            try:
+                res = api_call("/models?pageSize=1", key=gk, timeout=10)
+                ok_g = "_error" not in res
+                print("  %-11s: %s %.1fs %s" % ("gemini", "OK" if ok_g else "FAIL",
+                                               time.time() - t0, "" if ok_g else str(res)[:100]))
+            except Exception as exc:
+                print("  %-11s: ERROR -> %s" % ("gemini", str(exc)[:100]))
+        print("\n  model groq    : %s" % cfg.get("groq_model"))
+        print("  chain         : %s" % cfg.get("providers"))
         return 0
     if argv[0] == "--state":
         state_show()
