@@ -75,6 +75,7 @@ DEFAULT_CONFIG = {
     "openrouter_model": "meta-llama/llama-3.3-70b-instruct:free",
     "provider_timeout": 10,
     "turn_budget": 15,
+    "ui_timeout": 20,            # browser ko is second ke andar jawab ya saaf message
     "speed": "balanced",         # fast | balanced | quality
     "brain": "gemini",           # gemini | local  (local = phone me hi model, zero internet, zero paisa)
     "local_model": "",          # khaali = <folder>/models/model.gguf
@@ -5052,17 +5053,34 @@ def serve(cfg, port=8080):
                                                 "seconds": round(time.time() - t0, 1)}))
                     return
                 t0 = time.time()
-                try:
-                    parts = [x.strip() for x in text.splitlines() if x.strip()] or [text]
-                    vflag = bool(body.get("voice"))
-                    with lock:
-                        for one in parts:
-                            say = handle_turn(one, cfg, mem, key, heard_text=one, voice=vflag)
-                    maybe_push()
-                except Exception as exc:
-                    self._send(200, json.dumps({"error": str(exc)[:200]}))
+                vflag = bool(body.get("voice"))
+                parts = [x.strip() for x in text.splitlines() if x.strip()] or [text]
+                box = {"say": "", "err": ""}
+
+                def _work():
+                    try:
+                        with lock:
+                            for one in parts:
+                                box["say"] = handle_turn(one, cfg, mem, key,
+                                                         heard_text=one, voice=vflag)
+                        maybe_push()
+                    except Exception as exc:
+                        box["err"] = str(exc)[:200]
+
+                th = threading.Thread(target=_work, daemon=True)
+                th.start()
+                th.join(float(cfg.get("ui_timeout", 20)))
+                if th.is_alive():
+                    # latka hua - user ko turant saaf jawab do, kaam background me chalta rahe
+                    self._send(200, json.dumps({
+                        "say": "Abhi jawab nahi bana Boss - net ya limit ka issue lag raha hai. "
+                               "Dobara bolo ya 'offline' mode try karo.",
+                        "provider": "timeout", "seconds": round(time.time() - t0, 1)}))
                     return
-                self._send(200, json.dumps({"say": say, "provider": LAST_PROVIDER.get("name", ""),
+                if box["err"]:
+                    self._send(200, json.dumps({"error": box["err"]}))
+                    return
+                self._send(200, json.dumps({"say": box["say"], "provider": LAST_PROVIDER.get("name", ""),
                                             "seconds": round(time.time() - t0, 1)}))
             elif self.path == "/stt":
                 b64 = str(body.get("audio", ""))
