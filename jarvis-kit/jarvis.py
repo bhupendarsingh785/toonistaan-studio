@@ -107,7 +107,8 @@ DEFAULT_CONFIG = {
 # ----------------------------------------------------------------------------
 
 STUB = False  # --selftest ke liye
-QUIET = {"on": False}   # --serve mode me terminal audio band
+QUIET = {"on": False}
+LAST_SPOKE = {"ok": False}   # --serve mode me terminal audio band
 
 
 def ensure_dirs():
@@ -1057,9 +1058,9 @@ def speak(text, cfg, force_gemini=False, emotion=None):
 
     print("\n%s: %s\n" % (cfg.get("name", "Jarvis"), text), flush=True)
     if cfg.get("pauses", True):
-        speak_with_pauses(text, cfg, emotion)
+        LAST_SPOKE["ok"] = bool(speak_with_pauses(text, cfg, emotion))
     else:
-        phone_speak(text, cfg, emotion)
+        LAST_SPOKE["ok"] = bool(phone_speak(text, cfg, emotion))
 
 def adb_mdns_ports():
     """mDNS se pairing aur connect port khud dhoondho. (pair, connect)"""
@@ -3121,6 +3122,9 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
         t_prov = time.time()
         try:
             if prov == "local":
+                if not cfg.get("allow_local", True):
+                    last_err = "local band (panel mode)"
+                    continue
                 res = ask_local(cfg, mem, user_part, extra)
                 if isinstance(res, dict) and res.get("say"):
                     LAST_PROVIDER["name"] = "local"
@@ -4006,6 +4010,19 @@ function fallback(text){
     speaking=true; speechSynthesis.speak(u);
   }catch(e){ speaking=false; window.__mute=false; }
 }
+function speakBrowser(text){
+  try{
+    if(!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='hi-IN'; u.pitch=1.15; u.rate=0.95; u.volume=1.0;
+    const vs=speechSynthesis.getVoices().filter(v=>v.lang && v.lang.toLowerCase().startsWith('hi'));
+    if(vs.length) u.voice=vs[0];
+    window.__speaking=true;
+    u.onend=()=>{window.__speaking=false;};
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
 async function send(text, fromVoice){
   text=(text||'').trim(); if(!text||busy)return; busy=true;
   bub(text,'me'); $('#txt').value='';
@@ -4454,12 +4471,24 @@ def process_queue(cfg, key, limit=2, verbose=True):
     return done, ("%d topic ka data jama kiya: %s" % (done, ", ".join(notes)) if done else "kuch nahi mila")
 
 
+def cloud_ready(cfg):
+    if load_key():
+        return True
+    for pv in ("groq", "openrouter"):
+        if load_provider_key(pv):
+            return True
+    return False
+
+
 def auto_collect_loop(cfg, key, every_min=10):
     """Background me chalta rahe - jo kami hai wo khud poori karta rahe."""
     print("  auto-collect chalu (har %d minute check)" % every_min)
     while True:
         try:
-            process_queue(cfg, key, limit=2)
+            if cloud_ready(cfg):
+                process_queue(cfg, key, limit=2)
+            else:
+                log("auto-collect skip (cloud nahi, local ko bhaari nahi karna)")
         except Exception as exc:
             log("auto collect loop: %s" % exc)
         time.sleep(max(120, every_min * 60))
@@ -5186,6 +5215,7 @@ def serve(cfg, port=8080):
                     self._send(200, json.dumps({"error": box["err"]}))
                     return
                 self._send(200, json.dumps({"say": box["say"], "provider": LAST_PROVIDER.get("name", ""),
+                                            "spoke": bool(LAST_SPOKE.get("ok")),
                                             "seconds": round(time.time() - t0, 1)}))
             elif self.path == "/stt":
                 b64 = str(body.get("audio", ""))
