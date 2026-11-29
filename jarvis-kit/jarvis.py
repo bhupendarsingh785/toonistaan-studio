@@ -74,8 +74,11 @@ DEFAULT_CONFIG = {
     "groq_model": "llama-3.3-70b-versatile",
     "openrouter_model": "meta-llama/llama-3.3-70b-instruct:free",
     "provider_timeout": 10,
-    "turn_budget": 15,
-    "ui_timeout": 20,            # browser ko is second ke andar jawab ya saaf message
+    "turn_budget": 12,
+    "race": True,                # saare providers ek saath (jo pehle aaye)
+    "race_timeout": 9,
+    "ui_timeout": 26,
+    "local_timeout": 15,            # browser ko is second ke andar jawab ya saaf message
     "speed": "balanced",         # fast | balanced | quality
     "brain": "gemini",           # gemini | local  (local = phone me hi model, zero internet, zero paisa)
     "local_model": "",          # khaali = <folder>/models/model.gguf
@@ -3016,10 +3019,85 @@ def data_context(query, cfg, k=None):
             + "\n\nNIYAM: jawab sirf in hisson se do. Jo nahi mila to saaf bolo 'data me ye nahi mila'.")
 
 
+PROVIDER_STATS = {}
+
+
+def _one_provider(prov, cfg, mem, user_part, key, extra, out, lock_s):
+    """Ek provider ko akela chalao - result 'out' dict me daalo."""
+    t0 = time.time()
+    try:
+        if prov == "gemini":
+            if not key:
+                return
+            plan = ask_gemini(cfg, mem, user_part, key, extra)
+        elif prov == "local":
+            res = ask_local(cfg, mem, user_part, extra)
+            plan = res if isinstance(res, dict) else None
+        else:
+            pk = load_provider_key(prov)
+            text_part = user_part if isinstance(user_part, str) else ""
+            if not pk or not text_part:
+                return
+            msgs = ask_messages(cfg, mem, text_part, extra)
+            raw = openai_chat(prov, msgs, cfg, pk)
+            plan = extract_json(raw) if raw else None
+        dt = time.time() - t0
+        say = str((plan or {}).get("say", "")).strip()
+        if say:
+            with lock_s:
+                if "plan" not in out:
+                    out["plan"] = plan
+                    out["prov"] = prov
+                    out["secs"] = dt
+        st = PROVIDER_STATS.setdefault(prov, {"ok": 0, "fail": 0, "last": 0.0})
+        st["ok"] += 1
+        st["last"] = dt
+    except Exception as exc:
+        st = PROVIDER_STATS.setdefault(prov, {"ok": 0, "fail": 0, "last": 0.0})
+        st["fail"] += 1
+        log("race %s fail: %s" % (prov, str(exc)[:60]))
+
+
+def ask_race(cfg, mem, user_part, key, extra=None, timeout=9):
+    """SAB providers ko EK SAATH bhejo - jo pehle jawab de wahi jeete."""
+    order = [p.strip() for p in str(cfg.get("providers", "")).split(",") if p.strip()]
+    if not order:
+        order = ["gemini", "groq", "openrouter", "local"]
+    now_t = time.time()
+    live = [p for p in order if PROVIDER_COOL.get(p, 0) < now_t and p != "local"]
+    if not live:
+        return None
+    out = {}
+    lock_s = threading.Lock()
+    threads = [threading.Thread(target=_one_provider,
+                                args=(p, cfg, mem, user_part, key, extra, out, lock_s),
+                                daemon=True) for p in live]
+    for t in threads:
+        t.start()
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if "plan" in out:
+            break
+        if not any(t.is_alive() for t in threads):
+            break
+        time.sleep(0.05)
+    if "plan" in out:
+        plan = out["plan"]
+        plan.setdefault("do", [])
+        LAST_PROVIDER["name"] = "%s+race" % out.get("prov", "?")
+        LAST_PROVIDER["trace"] = [(out.get("prov", "?"), round(out.get("secs", 0), 2), "ok")]
+        return plan
+    return None
+
+
 def ask_remote(cfg, mem, user_part, key, extra=None):
     """Gemini -> Groq -> OpenRouter -> local, jo pehle chale."""
     order = [p.strip() for p in str(cfg.get("providers",
              "gemini,groq,openrouter,local")).split(",") if p.strip()]
+    # jo provider pichhli baar chala tha use pehle rakho
+    best = LAST_PROVIDER.get("name", "").replace("+race", "").strip()
+    if best in order and best != "local":
+        order = [best] + [x for x in order if x != best]
     text_part = user_part if isinstance(user_part, str) else ""
     dctx = data_context(text_part, cfg)
     if dctx:
@@ -3027,9 +3105,8 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
     last_err = ""
     deadline = time.time() + float(cfg.get("turn_budget", 15))
     LAST_PROVIDER["trace"] = []
-    if text_part and load_provider_key("groq") and key and not extra \
-            and not any(k in str(cfg.get("providers", "")) for k in ("openrouter,",)):
-        raced = ask_parallel(cfg, mem, user_part, key)
+    if text_part and not extra and cfg.get("race", True):
+        raced = ask_race(cfg, mem, user_part, key, timeout=float(cfg.get("race_timeout", 9)))
         if raced:
             return raced
     now_t = time.time()
@@ -5088,10 +5165,9 @@ def serve(cfg, port=8080):
 
                 def _work():
                     try:
-                        with lock:
-                            for one in parts:
-                                box["say"] = handle_turn(one, cfg, mem, key,
-                                                         heard_text=one, voice=vflag)
+                        for one in parts:
+                            box["say"] = handle_turn(one, cfg, mem, key,
+                                                     heard_text=one, voice=vflag)
                         maybe_push()
                     except Exception as exc:
                         box["err"] = str(exc)[:200]
@@ -5175,9 +5251,10 @@ def serve(cfg, port=8080):
                                  or "does not exist" in str(PROVIDER_ERR.get("groq", ""))):
                     fixed0 = groq_fix_model(cfg, gk0)
                     print("  groq model theek kiya: %s" % fixed0)
-                    if fixed0:
-                        cfg["providers"] = "gemini,groq,openrouter,local" if key else cfg.get("providers")
-                        save_config(cfg)
+                if not raw0 and key:
+                    cfg["providers"] = "gemini,groq,openrouter,local"
+                    save_config(cfg)
+                    print("  chain: gemini pehle (groq abhi fail)")
             if load_provider_key("groq"):
                 openai_chat("groq", [{"role": "user", "content": "hi"}], cfg,
                             load_provider_key("groq"), timeout=12)
@@ -5326,6 +5403,10 @@ def main(argv):
                                                time.time() - t0, "" if ok_g else str(res)[:100]))
             except Exception as exc:
                 print("  %-11s: ERROR -> %s" % ("gemini", str(exc)[:100]))
+        if PROVIDER_STATS:
+            print("\n  race stats:")
+            for pv, stv in PROVIDER_STATS.items():
+                print("    %-11s ok=%d fail=%d last=%.1fs" % (pv, stv["ok"], stv["fail"], stv["last"]))
         print("\n  model groq    : %s" % cfg.get("groq_model"))
         print("  chain         : %s" % cfg.get("providers"))
         return 0
