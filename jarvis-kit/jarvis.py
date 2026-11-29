@@ -2860,7 +2860,8 @@ def compact_prompt(cfg, mem):
     for h in hist:
         lines.append("%s: %s" % ("User" if h.get("role") == "user" else "Tum",
                                  str(h.get("text", ""))[:120]))
-    lines.append("Ab chhota Hinglish jawab do (1-2 line). Sirf jawab, koi soch nahi.")
+    lines.append("SIRF Hinglish (Roman) me jawab do. Angrezi me mat likho. "
+                 "Koi refusal nahi - tum help karti ho. 1-2 line, seedha jawab, koi soch nahi.")
     return "\n".join(lines)
 
 
@@ -3077,10 +3078,10 @@ def brain_choice(text, cfg):
     if not body.get("net"):
         return ["local"], "internet nahi hai - apna local model"
 
-    # 2. data ka sawaal hai to local (data phone me hai) - agar energy theek ho
-    if data_context(text, cfg) and (body.get("battery") or 100) > 25:
-        if cfg.get("allow_local", True):
-            return ["local", "gemini", "groq"], "sawaal aapke data ka hai - local model se (data phone me hai)"
+    # 2. data ka sawaal - data context saath jaata hai, cloud se behtar jawab
+    if data_context(text, cfg) and have_cloud:
+        cloud = [x for x in order if x != "local"]
+        return cloud + ["local"], "sawaal aapke data ka hai - data saath bhej rahi hoon (cloud behtar samajhta hai)"
 
     # 3. bahut chhota sawaal (hello, haan, theek) - sabse tez jo chala ho
     if len(text) < 25:
@@ -3115,7 +3116,9 @@ def brain_choice(text, cfg):
         reason.append("%s pichhli baar chala" % best)
     if not have_cloud:
         order = ["local"]
-        reason.append("koi cloud key nahi")
+        reason.append("koi cloud key nahi - apna local model")
+    else:
+        order = [x for x in order if x != "local"] + ["local"]
     return order, ("; ".join(reason) if reason else "saare raaste try - jo pehle aaye")
 
 
