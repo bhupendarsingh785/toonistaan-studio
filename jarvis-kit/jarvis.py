@@ -2650,6 +2650,33 @@ TTS_COOL = {"until": 0, "told": False}
 LAST_PROVIDER = {"name": "", "trace": []}
 
 
+GROQ_GOOD = ("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "llama3-70b-8192",
+             "llama3-8b-8192", "qwen/qwen3-32b", "openai/gpt-oss-20b", "openai/gpt-oss-120b",
+             "gemma2-9b-it", "mixtral-8x7b-32768")
+
+
+def groq_fix_model(cfg, key):
+    """404 aaye to /models se valid model chuno aur save karo."""
+    try:
+        ids = provider_models("groq", key) or []
+    except Exception:
+        ids = []
+    ids = [i for i in ids if not any(b in i.lower() for b in ("whisper", "tts", "guard", "embed"))]
+    if not ids:
+        return ""
+    pick = ""
+    for want in GROQ_GOOD:
+        if want in ids:
+            pick = want
+            break
+    if not pick:
+        pick = sorted(ids)[0]
+    cfg["groq_model"] = pick
+    save_config(cfg)
+    log("groq model set: %s" % pick)
+    return pick
+
+
 def provider_models(provider, key, timeout=30):
     """Provider ke available model naam (groq/openrouter)."""
     base = {"groq": "https://api.groq.com/openai/v1/models",
@@ -3757,6 +3784,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --collect-plan "domain"   bahar ke 20 naye research topics banao
   python jarvis.py --topics [a,b,c]    topic list dekho / apne topic daalo
   python jarvis.py --bulk 5            list se 5 topic ka web data laao (resumable)
+  python jarvis.py --collect-new 6     naye topics khud banao aur data laao (purane skip)
   python jarvis.py --collect "topic"   ek topic ka data laakar vault me daalo
   python jarvis.py --auto-collect  jo kami hai wo khud web se laao
   python jarvis.py --queue "topic"  seekhne ke liye topic queue me daalo
@@ -5140,6 +5168,16 @@ def serve(cfg, port=8080):
         return 1
     def _warm():
         try:
+            gk0 = load_provider_key("groq")
+            if gk0:
+                raw0 = openai_chat("groq", [{"role": "user", "content": "hi"}], cfg, gk0, timeout=8)
+                if not raw0 and ("404" in str(PROVIDER_ERR.get("groq", ""))
+                                 or "does not exist" in str(PROVIDER_ERR.get("groq", ""))):
+                    fixed0 = groq_fix_model(cfg, gk0)
+                    print("  groq model theek kiya: %s" % fixed0)
+                    if fixed0:
+                        cfg["providers"] = "gemini,groq,openrouter,local" if key else cfg.get("providers")
+                        save_config(cfg)
             if load_provider_key("groq"):
                 openai_chat("groq", [{"role": "user", "content": "hi"}], cfg,
                             load_provider_key("groq"), timeout=12)
@@ -5271,6 +5309,14 @@ def main(argv):
                     print("  %-11s: FAIL %.1fs -> %s" % (prov, dt, PROVIDER_ERR.get(prov, "?")[:120]))
             except Exception as exc:
                 print("  %-11s: ERROR %.1fs -> %s" % (prov, time.time() - t0, str(exc)[:100]))
+            err = str(PROVIDER_ERR.get(prov, ""))
+            if prov == "groq" and ("404" in err or "does not exist" in err):
+                fixed = groq_fix_model(cfg, gkey)
+                if fixed:
+                    print("  %-11s: model auto-fix -> %s (dobara test)" % ("groq", fixed))
+                    t1 = time.time()
+                    raw2 = openai_chat("groq", msgs, cfg, gkey, timeout=10)
+                    print("  %-11s: %s %.1fs" % ("groq", "OK" if raw2 else "FAIL", time.time() - t1))
         if gk:
             t0 = time.time()
             try:
@@ -5376,6 +5422,29 @@ def main(argv):
                 d["topics"].append(t)
         topics_save(d)
         print("Topics ab: %d" % len(d["topics"]))
+        return 0
+    if argv[0] == "--collect-new":
+        cfg = load_config()
+        key_c = load_key()
+        n = 6
+        for a in argv[1:]:
+            if a.isdigit():
+                n = int(a)
+        # jo packs ke topics abhi tak nahi laaye, wo add karo
+        added_total = 0
+        for pk in ("voice", "youtube", "agent"):
+            n_add, _a = pack_add(pk)
+            added_total += n_add
+        # model se aur naye topics
+        try:
+            extra = topics_plan("advanced AI, speech, agent and creator technology 2026", cfg, key_c, 12)
+            added_total += len(extra)
+        except Exception:
+            pass
+        print("Naye topic jode: %d" % added_total)
+        done, msg = bulk_collect(cfg, key_c, limit=n)
+        print(("OK: " if done else "INFO: ") + msg)
+        print("\nAur laane ke liye dobara: python jarvis.py --collect-new %d" % n)
         return 0
     if argv[0] == "--bulk":
         cfg = load_config()
