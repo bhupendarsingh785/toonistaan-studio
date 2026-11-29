@@ -77,8 +77,8 @@ DEFAULT_CONFIG = {
     "turn_budget": 12,
     "auto_brain": True,          # khud decide kare kaunsa dimaag
     "race": True,                # saare providers ek saath (jo pehle aaye)
-    "race_timeout": 9,
-    "ui_timeout": 26,
+    "race_timeout": 7,
+    "ui_timeout": 22,
     "local_timeout": 15,            # browser ko is second ke andar jawab ya saaf message
     "speed": "balanced",         # fast | balanced | quality
     "brain": "gemini",           # gemini | local  (local = phone me hi model, zero internet, zero paisa)
@@ -1026,8 +1026,12 @@ def speak(text, cfg, force_gemini=False, emotion=None):
     if QUIET["on"]:
         print("  %s: %s" % (cfg.get("name", "Jarvis"), text))
         return
-    mode = str(cfg.get("tts", "auto"))
+    mode = str(cfg.get("tts", "browser"))
     emotion = emotion or pick_emotion(text, cfg)
+    if mode == "browser" and SERVE_MODE["on"]:
+        print("\n%s: %s\n" % (cfg.get("name", "Jarvis"), text), flush=True)
+        LAST_SPOKE["ok"] = False      # browser bolega (natural voice)
+        return
     if cfg.get("human_touch", True) and not QUIET["on"]:
         text = humanize(text, emotion, cfg)
     key = load_key()
@@ -5080,22 +5084,36 @@ def journal_tail(n=15):
         return []
 
 
-def body_read():
-    """Phone ko apna shareer samjho: battery = energy, garam = thakan, net = connection."""
+BODY_CACHE = {"at": 0.0, "data": {}}
+
+
+def body_read(force=False):
+    """Phone ko apna shareer samjho - tez (0.8s max), 20s cache."""
+    now = time.time()
+    if not force and BODY_CACHE["data"] and now - BODY_CACHE["at"] < 20:
+        return BODY_CACHE["data"]
     b = {"battery": None, "charging": False, "temp": None, "net": False}
     try:
-        ok, out = termux("termux-battery-status", timeout=15)
+        ok, out = termux("termux-battery-status", timeout=6)
         data = json.loads(out) if ok else {}
         b["battery"] = data.get("percentage")
         b["charging"] = str(data.get("status", "")).upper() in ("CHARGING", "FULL")
         b["temp"] = data.get("temperature")
     except Exception:
         pass
+    # internet check: socket connect (ping se 10x tez)
     try:
-        ok_n, _o = termux("ping", "-c", "1", "-W", "2", "1.1.1.1", timeout=8)
-        b["net"] = bool(ok_n)
+        import socket as _sock
+        with _sock.create_connection(("1.1.1.1", 53), timeout=0.8):
+            b["net"] = True
     except Exception:
-        pass
+        try:
+            with _sock.create_connection(("8.8.8.8", 53), timeout=0.8):
+                b["net"] = True
+        except Exception:
+            b["net"] = False
+    BODY_CACHE["at"] = now
+    BODY_CACHE["data"] = b
     return b
 
 
