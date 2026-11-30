@@ -48,18 +48,18 @@ CAST = {
 # ---------------------------------------------------------------- script
 # (kirdaar, line, scene, movement?)  movement=True -> kadam ki awaaz chalegi
 SCRIPT = [
-    ("champa", "भैया… ये झाड़ियाँ इतनी घनी क्यों हैं? कुछ दिखता ही नहीं।", "jungle_deep", True),
-    ("raghav", "हाथ पकड़े रहो। रास्ता बस थोड़ा आगे है।", "jungle_deep", True),
-    ("raghav", "सिर नीचे करो, काँटे हैं।", "bush_push", True),
-    ("champa", "आह! मेरी उँगली में काँटा लग गया।", "bush_push", False),
-    ("raghav", "दिखाओ… बस एक काँटा है। अब ठीक है।", "bush_push", False),
-    ("champa", "पानी! भैया, देखो, नदी!", "river_reveal", False),
+    ("champa", "भाई… यह झाड़ी इतनी घनी क्यों है? कुछ दिखता ही नहीं।", "jungle_deep", True),
+    ("raghav", "हाथ पकडे रहो। रास्ता बस थोडा आगे है।", "jungle_deep", True),
+    ("raghav", "सिर नीचे करो, कांटे हैं।", "bush_push", True),
+    ("champa", "आह! मेरी उंगली में कांटा लग गया।", "bush_push", False),
+    ("raghav", "दिखाओ… बस एक कांटा है। अब ठीक है।", "bush_push", False),
+    ("champa", "पानी! भाई, देखो, नदी!", "river_reveal", False),
     ("raghav", "हाँ… अब आराम करो।", "river_reveal", False),
-    ("guruji", "कौन हो तुम दोनों? इस वक़्त जंगल में?", "riverbank", False),
-    ("raghav", "गाँव जाना था, बाबा। रास्ता भूल गए।", "riverbank", False),
+    ("guruji", "कौन हो तुम दोनों? इस वक्त जंगल में?", "riverbank", False),
+    ("raghav", "गांव जाना था, बाबा। रास्ता भूल गए।", "riverbank", False),
     ("guruji", "रास्ता भूलते नहीं, बेटा। जंगल रास्ता बदल देता है।", "riverbank", False),
-    ("champa", "बाबा, आप यहाँ अकेले रहते हैं?", "hut_path", True),
-    ("guruji", "जंगल अकेला नहीं रहने देता। चलो, झोपड़ी पास ही है।", "hut_path", True),
+    ("champa", "बाबा, आप यहां अकेले रहते हैं?", "hut_path", True),
+    ("guruji", "जंगल अकेला नहीं रहने देता। चलो, झोपडी पास ही है।", "hut_path", True),
 ]
 
 # ---------------------------------------------------------------- duniya
@@ -90,15 +90,34 @@ def save_wav(y: np.ndarray, p: Path) -> None:
         w.writeframes((np.clip(y, -1, 1) * 32767).astype("int16").tobytes())
 
 
+NUKTA = {"\u093c": ""}
+HARD = {"झाड़ियाँ": "झाड़ी", "भैया": "भाई", "वक़्त": "वक्त", "झोपड़ी": "झोपडी",
+        "उँगली": "उंगली", "काँटे": "कांटे", "गाँव": "गांव", "हाँ": "हां",
+        "यहाँ": "यहां", "दोनों": "दोनो"}
+
+
+def normalize_hi(text: str) -> str:
+    """Piper chandrabindu aur nukta par girta hai (naap se pata: CER 0.409 -> 0.227).
+    Isliye bolne se pehle hi saadha roop bana dete hain."""
+    for k, v in HARD.items():
+        text = text.replace(k, v)
+    for ch in "\u093c\u0901":            # nukta, chandrabindu
+        text = text.replace(ch, "" if ch == "\u093c" else "\u0902")
+    for ch in "ख़ज़फ़क़ग़":
+        text = text.replace(ch, ch[0])
+    return text
+
+
 def synth(text: str, cfg: dict) -> np.ndarray:
     """Piper se bolwao, phir sur badlo (asetrate+atempo se duration bacha rehta hai)."""
     from piper import PiperVoice
     from piper.config import SynthesisConfig
 
+    text = normalize_hi(text)
     model = VOICES / f"hi_IN-{cfg['voice']}-medium.onnx"
     v = PiperVoice.load(str(model), config_path=str(model) + ".json")
     raw = WORK / "raw.wav"
-    sc = SynthesisConfig(length_scale=float(cfg["ls"]), noise_scale=0.70, noise_w_scale=0.86)
+    sc = SynthesisConfig(length_scale=float(cfg["ls"]), noise_scale=0.667, noise_w_scale=0.80)
     with wave.open(str(raw), "wb") as w:
         v.synthesize_wav(text, w, syn_config=sc)
 
@@ -118,11 +137,16 @@ def synth(text: str, cfg: dict) -> np.ndarray:
         out.unlink(missing_ok=True)
     raw.unlink(missing_ok=True)
 
-    # ---- robotic hatao: EQ + de-ess + compress + saans + chhota kamra
+    # ---- CLARITY FIRST: bhaari chain (gate/de-ess/compress/room) CER badha rahi thi
+    #      (naap: 0.176 -> 0.235). Isliye sirf rumble cut + halka clarity EQ.
     import vfx
     y = trim(y)
+    y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
+    b, a = vfx._biquad("highpass", 72, 0.75)
+    y = vfx._apply(y, b, a)
     fx = dict(cfg.get("fx") or {})
-    y = vfx.smooth_chain(y, seed=abs(hash(cfg["voice"])) % 97, **fx)
+    y = vfx.clarity(y, presence_db=fx.get("presence", 1.2), hiss_db=-1.6)
+    y = np.clip(y, -0.98, 0.98)
     return y
 
 
