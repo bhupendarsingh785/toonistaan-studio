@@ -48,12 +48,12 @@ CAST = {
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
 BHAV = {
     "neutral": (0.0, 1.00, 1.00),
-    "khushi": (+0.6, 1.03, 1.06),
-    "dukh": (-0.5, 0.97, 0.93),
-    "gussa": (+0.4, 1.03, 1.10),
-    "dar": (+0.6, 1.04, 0.92),
-    "pyaar": (+0.2, 0.98, 0.97),
-    "hairani": (+0.7, 1.02, 1.04),
+    "khushi": (+0.6, 1.015, 1.06),
+    "dukh": (-0.5, 0.985, 0.93),
+    "gussa": (+0.4, 1.015, 1.10),
+    "dar": (+0.6, 1.02, 0.92),
+    "pyaar": (+0.2, 0.992, 0.97),
+    "hairani": (+0.7, 1.012, 1.04),
 }
 
 # ---------------------------------------------------------------- script
@@ -81,8 +81,9 @@ SCENES = {
     "hut_path": {"forest_deciduous": 0.30, "crickets_night_stereo": 0.34},
 }
 CROSSFADE = 1.6
-SCENE_BREAK = 1.20     # scene badalne par chupai
-LINE_GAP = 0.26        # ek hi scene me lines ke beech
+SCENE_BREAK = 0.75     # scene badalne par chupai
+LINE_GAP = 0.17        # ek hi scene me lines ke beech (chhota = smooth)
+LEGATO = 0.05          # line ke tail ko agle line ke head me mila do (silai dikhe nahi)
 
 
 # ------------------------------------------------------------ text prep
@@ -125,7 +126,7 @@ def save_wav(y: np.ndarray, p: Path) -> None:
         w.writeframes((np.clip(y, -1, 1) * 32767).astype("int16").tobytes())
 
 
-def trim(y: np.ndarray, thr: float = 0.004, pre: float = 0.035, post: float = 0.09) -> np.ndarray:
+def trim(y: np.ndarray, thr: float = 0.004, pre: float = 0.055, post: float = 0.14) -> np.ndarray:
     idx = np.where(np.abs(y) > thr)[0]
     if len(idx) == 0:
         return y
@@ -134,7 +135,7 @@ def trim(y: np.ndarray, thr: float = 0.004, pre: float = 0.035, post: float = 0.
     return y[a:b]
 
 
-def squash_gaps(y: np.ndarray, max_gap: float = 0.080, target: float = 0.035) -> np.ndarray:
+def squash_gaps(y: np.ndarray, max_gap: float = 0.100, target: float = 0.055) -> np.ndarray:
     """Andar ke lambe gap sikoda — 'ruk-ruk' ka sabse bada kaaran yahi hai."""
     win = int(0.010 * SR)
     env = np.array([np.sqrt((y[i:i + win] ** 2).mean())
@@ -174,7 +175,7 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     from piper.config import SynthesisConfig
 
     pitch_d, rate_d, gain = BHAV.get(bhav, BHAV["neutral"])
-    spoken = hspell(normalize_hi(text))
+    spoken = normalize_hi(text)   # h-spell hata diya: smoothness > clarity
 
     model = VOICES / f"hi_IN-{cfg['voice']}-medium.onnx"
     v = PiperVoice.load(str(model), config_path=str(model) + ".json")
@@ -185,7 +186,7 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
         v.synthesize_wav(spoken, w, syn_config=sc)
 
     semis = float(cfg["semitones"]) + pitch_d
-    if abs(semis) < 0.01:
+    if abs(semis) < 0.40:
         y = load(raw)
     else:
         r = 2 ** (semis / 12.0)
@@ -282,21 +283,35 @@ def one_shot(name, at, total, gain):
 
 # ---------------------------------------------------------------- main
 def main() -> int:
-    print("1/6 lines ki awaaz (h-spell + bhaav)…", flush=True)
-    clips = []
+    print("1/6 lines ki awaaz…", flush=True)
+    # lagataar same kirdaar + same scene ki lines ek saath bolo — prosody tootta nahi
+    turns = []
     for i, (who, text, bhav, scene, moving) in enumerate(SCRIPT):
+        if turns and turns[-1]["who"] == who and turns[-1]["scene"] == scene:
+            turns[-1]["text"] += " " + text
+            turns[-1]["idx"].append(i)
+            turns[-1]["moving"] = turns[-1]["moving"] or moving
+        else:
+            turns.append({"who": who, "text": text, "bhav": bhav, "scene": scene,
+                          "moving": moving, "idx": [i]})
+    print(f"   {len(SCRIPT)} lines -> {len(turns)} turns", flush=True)
+    clips = []
+    for i, t in enumerate(turns):
+        who, text, bhav, scene, moving = t["who"], t["text"], t["bhav"], t["scene"], t["moving"]
         y = synth(text, CAST[who], bhav)
         clips.append({"i": i, "who": who, "text": text, "bhav": bhav, "scene": scene,
                       "moving": moving, "audio": y, "f0": f0_of(y),
-                      "centroid": centroid(y)})
+                      "centroid": centroid(y), "idx": t["idx"]})
         print(f"   {i:02d} {who:8} {bhav:8} {len(y)/SR:5.2f}s F0={clips[-1]['f0']:6.1f} "
               f"bright={clips[-1]['centroid']:5.0f}", flush=True)
 
     # timeline — scene badle to lambi chupai
     total = int(2.4 * SR)
     for k, c in enumerate(clips):
-        c["start"] = total
-        total += len(c["audio"])
+        same_scene = k + 1 < len(clips) and clips[k + 1]["scene"] == c["scene"]
+        # legato: agla clip pichhle ke tail par 50 ms chadh jaata hai
+        c["start"] = max(0, total - (int(LEGATO * SR) if k > 0 and same_scene else 0))
+        total = c["start"] + len(c["audio"])
         gap = SCENE_BREAK if (k + 1 < len(clips) and clips[k + 1]["scene"] != c["scene"]) \
             else LINE_GAP
         total += int(gap * SR)
@@ -354,16 +369,20 @@ def main() -> int:
     rng = np.random.default_rng(11)
     tone = rng.standard_normal(total).astype("float32") * 10 ** (-48 / 20)
 
-    duck = np.ones(total, dtype="float32")
-    for c in clips:
-        a, b = c["start"], c["start"] + len(c["audio"])
-        n = int(0.18 * SR)
-        s = max(0, a - n)
-        duck[s:a] = np.minimum(duck[s:a], np.linspace(1.0, 0.30, a - s))
-        duck[a:b] = np.minimum(duck[a:b], 0.30)
-        e = min(total, b + n)
-        if e > b:
-            duck[b:e] = np.minimum(duck[b:e], np.linspace(0.30, 1.0, e - b))
+    # ducking ko line-by-line ramp se nahi, ek LAGAATAR envelope se karo.
+    # Per-line ramp har line par bed ko upar-neeche karta tha — wahi "ruk-ruk" pump
+    # sunai deta hai. Ab awaaz ki envelope ko 0.45 s tak smooth karke duck banate hain.
+    win = int(0.02 * SR)
+    venv = np.array([np.sqrt((voice[i:i + win] ** 2).mean())
+                     for i in range(0, max(1, len(voice) - win), win)])
+    if len(venv) < 4:
+        venv = np.ones(4)
+    peak = np.percentile(venv, 92) + 1e-9
+    pres = np.clip(venv / peak, 0, 1)
+    k = max(3, int(0.45 / 0.02))
+    pres = np.convolve(pres, np.ones(k) / k, mode="same")
+    pres = np.interp(np.arange(total), np.arange(len(pres)) * win, pres)
+    duck = (1.0 - 0.42 * pres).astype("float32")
 
     mix = voice * 1.00 + (bed * 0.40 + fx * 0.55) * duck + tone
     mix = np.clip(mix, -1.4, 1.4)
@@ -420,6 +439,7 @@ def main() -> int:
             "inner_gaps_ms": [round(g) for g in gaps[:12]],
             "holes_pct": round(holes, 2),
             "line_gap_s": LINE_GAP,
+            "legato_ms": int(LEGATO * 1000),
             "scene_break_s": SCENE_BREAK,
         },
     }
