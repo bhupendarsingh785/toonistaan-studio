@@ -209,6 +209,29 @@ def micro_prosody(y, semitones=0.18, rate=0.55, seed=3):
     return out[:len(y)].astype("float32")
 
 
+
+def noise_gate(y, thresh_db=-42.0, ratio=0.55, atk=0.004, rel=0.09):
+    """Shabd ke beech ka hiss/noise dabao — 'buzz' ka bada hissa yahi hota hai."""
+    env = _envelope(y, 6)
+    db = 20 * np.log10(env + 1e-9)
+    under = np.clip((thresh_db - db) / 18.0, 0, 1) * (1.0 - ratio)
+    g = 1.0 - under
+    a = np.exp(-1 / (atk * SR)); r = np.exp(-1 / (rel * SR))
+    sm = np.empty_like(g); prev = 1.0
+    for i, v in enumerate(g):
+        coef = a if v < prev else r
+        prev = coef * prev + (1 - coef) * v
+        sm[i] = prev
+    return (y * sm).astype("float32")
+
+
+def clarity(y, presence_db=1.6, hiss_db=-2.6):
+    """Sunai badhao: 2.8 kHz par halka boost, 8 kHz par hiss cut."""
+    b, a = _biquad("peak", 2800, 0.85, presence_db); y = _apply(y, b, a)
+    b, a = _biquad("highshelf", 8000, 0.7, hiss_db);   y = _apply(y, b, a)
+    return y
+
+
 def smooth_chain(y, *, warm=1.6, harsh=-2.6, presence=1.0, wet=0.14, add_breath=True,
                  prosody=0.0, seed=0):
     """Poora chain — isi se robotic awaaz sudharti hai."""
@@ -233,17 +256,19 @@ def smooth_chain(y, *, warm=1.6, harsh=-2.6, presence=1.0, wet=0.14, add_breath=
     if presence:
         b, a = _biquad("peak", 2600, 0.9, presence)
         y = _apply(y, b, a)
-    # 5. de-ess + compress
+    # 5. gate -> de-ess -> compress -> clarity
+    y = noise_gate(y)
     y = deess(y)
-    y = compress(y)
+    y = compress(y, ratio=2.2)
+    y = clarity(y)
     # 6. saans
     if add_breath:
         y = np.concatenate([breath(0.16, seed=seed), y])
     # 7. kamra
-    y = room(y, wet=wet, seed=seed)
+    y = room(y, wet=min(wet, 0.05), seed=seed)
     # 8. normalize
     y = y / (np.max(np.abs(y)) + 1e-9) * 0.92
-    return np.tanh(y * 1.02).astype("float32")
+    return np.clip(y, -0.98, 0.98).astype("float32")
 
 
 # ------------------------------------------------------------------ metrics
