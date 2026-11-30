@@ -83,7 +83,7 @@ SCENES = {
 CROSSFADE = 1.6
 SCENE_BREAK = 0.75     # scene badalne par chupai
 LINE_GAP = 0.17        # ek hi scene me lines ke beech (chhota = smooth)
-LEGATO = 0.05          # line ke tail ko agle line ke head me mila do (silai dikhe nahi)
+LEGATO = 0.07          # line ke tail ko agle line ke head me mila do (silai dikhe nahi)
 
 
 # ------------------------------------------------------------ text prep
@@ -200,7 +200,6 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     raw.unlink(missing_ok=True)
 
     y = trim(y)
-    y = squash_gaps(y)
     y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
     y = natural_eq(y, cfg.get("lowg", 0.0), cfg.get("highg", 18.0))
     return (y * gain).astype("float32")
@@ -355,83 +354,158 @@ def main() -> int:
         total += int(gap * SR)
     total += int(3.0 * SR)
 
-    print("2/6 timeline + scene beds…", flush=True)
+    print("2/6 duniya ki layers (lagataar, stereo, doori ke saath)…", flush=True)
     voice = np.zeros(total, dtype="float32")
     for c in clips:
         voice[c["start"]:c["start"] + len(c["audio"])] += c["audio"]
+    # ------------------------------------------------------------------
+    # Duniya ko SCENE ke tukdon me nahi baantte. Har awaaz ek LAYER hai jiski
+    # gain ek curve se chalti hai — kabhi pura band nahi hota. Nadi door se
+    # aati hai (lowpass + dheemi gain), paas aane par khulti hai, aur kahani ke
+    # aakhir tak rehti hai (gayab nahi hoti).
+    # ------------------------------------------------------------------
+    def at(i):
+        return clips[min(i, len(clips) - 1)]["start"] / SR
 
-    scenes = []
-    for c in clips:
-        if not scenes or scenes[-1]["name"] != c["scene"]:
-            scenes.append({"name": c["scene"], "start": c["start"], "end": 0})
-        scenes[-1]["end"] = c["start"] + len(c["audio"])
-    scenes[0]["start"] = 0
-    scenes[-1]["end"] = total
+    t_river = at(5)          # "पानी! भाई, देखो, नदी!"
+    t_bank = at(7)           # guruji se milna, nadi kinare
+    t_hut = at(10)           # jhopdi ki taraf
+    dur = total / SR
 
-    bed = np.zeros(total, dtype="float32")
-    xf = int(CROSSFADE * SR)
-    for si, sc in enumerate(scenes):
-        a, b = sc["start"], min(total, sc["end"])
-        seg = b - a
-        if seg <= 0:
+    def curve(pts):
+        """[(sec, gain), ...] -> per-sample gain, smooth interpolation."""
+        xs = np.array([p[0] for p in pts], dtype="float64")
+        ys = np.array([p[1] for p in pts], dtype="float64")
+        t = np.arange(total) / SR
+        g = np.interp(t, xs, ys, left=ys[0], right=ys[-1])
+        # 0.6 s smoothing — koi chatka nahi
+        k = max(3, int(0.6 * SR))
+        return np.convolve(g, np.ones(k) / k, mode="same").astype("float32")
+
+    def loop_seamless(src, n, rng_off=0.0):
+        """Loop ka jod crossfade se chhupao — warna har loop par 'ulta-sidha' click."""
+        if len(src) == 0:
+            return np.zeros(n, dtype="float32")
+        xf = int(0.5 * SR)
+        if len(src) > 2 * xf:
+            head = src[:xf] * np.linspace(0, 1, xf)
+            tail = src[-xf:] * np.linspace(1, 0, xf)
+            body = np.concatenate([src[xf:-xf], head + tail])
+        else:
+            body = src
+        reps = int(np.ceil(n / max(1, len(body)))) + 1
+        out = np.tile(body, reps)
+        st = int((rng_off % 1.0) * len(body))
+        out = out[st:st + n]
+        if len(out) < n:
+            out = np.pad(out, (0, n - len(out)))
+        return out
+
+    def one_pole_lp(y, cutoff_curve):
+        """Door ki awaaz = band lowpass. Paas aane par cutoff khulti hai."""
+        a = np.exp(-2 * np.pi * np.clip(cutoff_curve, 80, 18000) / SR)
+        out = np.empty_like(y)
+        prev = 0.0
+        for i in range(len(y)):
+            prev = (1 - a[i]) * y[i] + a[i] * prev
+            out[i] = prev
+        return out
+
+    LAYERS = {
+        # naam              gain curve                                        pan   doori-filter
+        "forest_deciduous": ([(0, 0.50), (t_bank, 0.40), (t_hut, 0.26), (dur, 0.20)], -0.25, None),
+        "crickets_night_stereo": ([(0, 0.16), (t_river, 0.22), (t_bank, 0.28), (t_hut, 0.34), (dur, 0.34)], 0.30, None),
+        "wind_blowing": ([(0, 0.09), (t_river, 0.15), (t_bank, 0.10), (dur, 0.07)], 0.0, None),
+        "flowing_river": ([(0, 0.0), (max(0, t_river - 7), 0.0), (t_river, 0.14),
+                           (t_bank, 0.42), (t_hut, 0.34), (dur, 0.30)], 0.35, "river"),
+        "forest_birds_river": ([(0, 0.06), (t_river, 0.10), (t_bank, 0.16), (dur, 0.12)], -0.15, None),
+    }
+    RIVER_CUT = [(0, 700), (max(0, t_river - 7), 700), (t_river, 1400), (t_bank, 9000), (dur, 9000)]
+
+    left = np.zeros(total, dtype="float32")
+    right = np.zeros(total, dtype="float32")
+    for si, (name, (pts, panv, dist)) in enumerate(LAYERS.items()):
+        g = curve(pts)
+        if float(np.max(g)) <= 0:
             continue
-        rin = np.ones(seg, dtype="float32")
-        rout = np.ones(seg, dtype="float32")
-        if si > 0:
-            k = min(xf, seg); rin[:k] = np.linspace(0, 1, k)
-        if si < len(scenes) - 1:
-            k = min(xf, seg); rout[-k:] = np.linspace(1, 0, k)
-        env = rin * rout
-        for name, g in SCENES[sc["name"]].items():
-            bed[a:b] += bed_track(name, seg, g, offset=(si * 0.37) % 1.0) * env
+        src = load(SND / f"{name}.mp3")
+        tr = loop_seamless(src, total, rng_off=0.11 * si)
+        if dist == "river":
+            tr = one_pole_lp(tr, curve(RIVER_CUT)).astype("float32")
+        tr = tr * g
+        gl = float(np.cos((panv + 1) * np.pi / 4))
+        gr = float(np.sin((panv + 1) * np.pi / 4))
+        left += tr * gl
+        right += tr * gr
+        print(f"   {name:24} peak {float(np.max(np.abs(tr))):.3f}  pan {panv:+.2f}", flush=True)
 
-    print("3/6 kadam, jhaadi, twig…", flush=True)
-    fx = np.zeros(total, dtype="float32")
+    print("3/6 kadam + jhaadi (chalne ke saath, ground ke hisaab se)…", flush=True)
+    fxl = np.zeros(total, dtype="float32")
+    fxr = np.zeros(total, dtype="float32")
     for c in clips:
         if not c["moving"]:
             continue
-        a, dur = c["start"], len(c["audio"])
+        a, d = c["start"], len(c["audio"])
         t = 0.0
-        while t < dur / SR - 0.3:
-            fx += one_shot("feet_leaves", a + int(t * SR), total, 0.30)
-            t += 0.58
+        step = 0.0
+        while t < d / SR - 0.25:
+            # kadam ki raftaar halki badalti hai — robot jaisa metronome nahi
+            step += 1
+            g = 0.30 * (1.0 + 0.12 * np.sin(step * 1.7))
+            shot = one_shot("feet_leaves", a + int(t * SR), total, g)
+            fxl += shot * 0.62
+            fxr += shot * 0.78
+            t += 0.54 + 0.05 * np.sin(step * 2.3)
         if c["scene"] == "bush_push":
-            fx += one_shot("bush_rustling", a + int(0.15 * SR), total, 0.55)
-            fx += one_shot("branch_crack", a + int(0.55 * SR), total, 0.35)
+            for off, nm, gg in ((0.15, "bush_rustling", 0.5), (0.55, "branch_crack", 0.32)):
+                sh = one_shot(nm, a + int(off * SR), total, gg)
+                fxl += sh * 0.75; fxr += sh * 0.55
         if c["scene"] == "jungle_deep":
-            fx += one_shot("bush_rustling", a + int(0.10 * SR), total, 0.22)
+            sh = one_shot("bush_rustling", a + int(0.10 * SR), total, 0.20)
+            fxl += sh * 0.7; fxr += sh * 0.6
         if c["scene"] == "hut_path":
-            fx += one_shot("dry_grass_rustling", a + int(0.20 * SR), total, 0.30)
+            sh = one_shot("dry_grass_rustling", a + int(0.20 * SR), total, 0.26)
+            fxl += sh * 0.6; fxr += sh * 0.7
 
-    print("4/6 room tone + ducking + mix…", flush=True)
+    print("4/6 room tone + ducking + stereo mix…", flush=True)
     rng = np.random.default_rng(11)
-    tone = rng.standard_normal(total).astype("float32") * 10 ** (-48 / 20)
+    tl = rng.standard_normal(total).astype("float32") * 10 ** (-50 / 20)
+    tr_ = rng.standard_normal(total).astype("float32") * 10 ** (-50 / 20)
 
-    # ducking ko line-by-line ramp se nahi, ek LAGAATAR envelope se karo.
-    # Per-line ramp har line par bed ko upar-neeche karta tha — wahi "ruk-ruk" pump
-    # sunai deta hai. Ab awaaz ki envelope ko 0.45 s tak smooth karke duck banate hain.
     win = int(0.02 * SR)
     venv = np.array([np.sqrt((voice[i:i + win] ** 2).mean())
                      for i in range(0, max(1, len(voice) - win), win)])
     if len(venv) < 4:
         venv = np.ones(4)
-    peak = np.percentile(venv, 92) + 1e-9
-    pres = np.clip(venv / peak, 0, 1)
+    pres = np.clip(venv / (np.percentile(venv, 92) + 1e-9), 0, 1)
     k = max(3, int(0.45 / 0.02))
     pres = np.convolve(pres, np.ones(k) / k, mode="same")
     pres = np.interp(np.arange(total), np.arange(len(pres)) * win, pres)
-    duck = (1.0 - 0.42 * pres).astype("float32")
+    duck = (1.0 - 0.38 * pres).astype("float32")
 
-    mix = voice * 1.00 + (bed * 0.40 + fx * 0.55) * duck + tone
-    mix = np.clip(mix, -1.4, 1.4)
-    mix = np.tanh(mix * 0.85) / np.tanh(0.85)
-    mix *= 0.891 / (np.max(np.abs(mix)) + 1e-9)
+    bedl = (left * 0.42 + fxl * 0.50) * duck + tl
+    bedr = (right * 0.42 + fxr * 0.50) * duck + tr_
+    vl = voice
+    vr = voice
+    ml = vl + bedl
+    mr = vr + bedr
+    peak = max(float(np.max(np.abs(ml))), float(np.max(np.abs(mr)))) + 1e-9
+    ml = np.tanh(np.clip(ml, -1.4, 1.4) * 0.85) / np.tanh(0.85)
+    mr = np.tanh(np.clip(mr, -1.4, 1.4) * 0.85) / np.tanh(0.85)
+    g2 = 0.891 / max(float(np.max(np.abs(ml))), float(np.max(np.abs(mr))), 1e-9)
+    ml *= g2; mr *= g2
+    mix = (ml + mr) / 2
 
     wav = WORK / "kahani.wav"
-    save_wav(mix, wav)
+    stereo = np.stack([np.clip(ml, -1, 1), np.clip(mr, -1, 1)], axis=1)
+    with wave.open(str(wav), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((stereo * 32767).astype("int16").tobytes())
     mp3 = HERE / "kahani-jungle-ke-paar.mp3"
     subprocess.run([FF, "-v", "quiet", "-y", "-i", str(wav), "-codec:a", "libmp3lame",
-                    "-b:a", "192k", str(mp3)], check=True)
+                    "-b:a", "192k", "-ac", "2", str(mp3)], check=True)
 
     print("5/6 jaanch…", flush=True)
     # holes: dialogue-only track par (bed noise silence ko chhupa deta hai)
@@ -467,8 +541,7 @@ def main() -> int:
                    "dur": round(len(c["audio"]) / SR, 2),
                    "f0_hz": round(c["f0"], 1), "bright_hz": round(c["centroid"]),
                    "scene": c["scene"], "text": c["text"]} for c in clips],
-        "scenes": [{"name": s["name"], "start": round(s["start"] / SR, 2),
-                    "end": round(s["end"] / SR, 2)} for s in scenes],
+        "world_layers": {k: {"pan": v[1], "curve": v[0]} for k, v in LAYERS.items()},
         "qa": {
             "mix_rms_dbfs": round(20 * np.log10(np.sqrt((mix ** 2).mean()) + 1e-12), 1),
             "peak": round(float(np.max(np.abs(mix))), 3),
