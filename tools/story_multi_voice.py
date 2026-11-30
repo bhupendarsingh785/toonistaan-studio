@@ -30,19 +30,24 @@ from imageio_ffmpeg import get_ffmpeg_exe
 FF = get_ffmpeg_exe()
 SR = 44100
 HERE = Path(__file__).resolve().parent
-VOICES = Path("/scratch/work/voices")
-SND = Path("/scratch/work/snd")
+VOICES = Path(os.environ.get("VISUAL_VOICES_DIR", "/scratch/work/voices"))
+SND = Path(os.environ.get("VISUAL_SND_DIR", "/scratch/work/snd"))
+REPO = Path(os.environ.get("VISUAL_REPO_ROOT", HERE.parent.parent))
+ENGINE = os.environ.get("STORY_ENGINE", "piper").lower()
 WORK = HERE / "work"
 WORK.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------- kirdaar
 CAST = {
     "raghav": {"voice": "rohan", "semitones": 0.0, "ls": 1.00, "pause": 0.30,
-               "lowg": 0.0, "highg": 5.5},
+               "lowg": 0.0, "highg": 5.5,
+               "speaker": "ratan_hi_latenight_warm", "pitch": 0.0, "pace": 1.00},
     "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.98, "pause": 0.28,
-               "lowg": -3.0, "highg": 0.5},
+               "lowg": -3.0, "highg": 0.5,
+               "speaker": "chhavi_hi_kids", "pitch": 0.06, "pace": 1.02},
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
-               "lowg": -24.0, "highg": 3.0},
+               "lowg": -24.0, "highg": 3.0,
+               "speaker": "shubh_hi_stories_dramatic", "pitch": -0.26, "pace": 0.93},
 }
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
@@ -110,6 +115,21 @@ def hspell(text: str) -> str:
 
 
 # ---------------------------------------------------------------- audio io
+def find_sound(name: str) -> Path:
+    """SND folder me dhoondho, warna repo ki astra/library me."""
+    direct = SND / f"{name}.mp3"
+    if direct.is_file():
+        return direct
+    for sub in ("ambience", "nature", "footsteps", "water", "animals", "foley"):
+        cand = REPO / "astra" / "library" / sub / f"{name}.mp3"
+        if cand.is_file():
+            return cand
+    hits = list(REPO.glob(f"astra/library/*/{name}.mp3"))
+    if hits:
+        return hits[0]
+    raise FileNotFoundError(f"sound nahi mila: {name}")
+
+
 def load(p: Path) -> np.ndarray:
     r = subprocess.run([FF, "-v", "quiet", "-i", str(p), "-f", "s16le", "-ac", "1",
                         "-ar", str(SR), "-"], capture_output=True)
@@ -170,11 +190,63 @@ def squash_gaps(y: np.ndarray, max_gap: float = 0.100, target: float = 0.055) ->
 
 
 # ---------------------------------------------------------------- voice
+SARVAM_KEYS = [os.environ.get(f"SARVAM_API_KEY{s}") for s in ("", "_2", "_3")]
+SARVAM_KEYS = [k.strip() for k in SARVAM_KEYS if k and k.strip()]
+_key_i = [0]
+
+
+def sarvam_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
+    """Sarvam bulbul — insaan jaisi awaaz. Key rotation 3 tak."""
+    import base64
+    import urllib.request
+    if not SARVAM_KEYS:
+        raise RuntimeError("SARVAM_API_KEY nahi mila")
+    pitch_d, rate_d, _ = BHAV.get(bhav, BHAV["neutral"])
+    payload = {
+        "text": text,
+        "language_code": "hi-IN",
+        "speaker": cfg["speaker"],
+        "model": os.environ.get("SARVAM_MODEL", "bulbul:v4-flash"),
+        "pitch": round(float(cfg.get("pitch", 0.0)) + pitch_d * 0.02, 3),
+        "pace": round(float(cfg.get("pace", 1.0)) * (1 + (rate_d - 1) * 0.35), 3),
+        "loudness": 1.0,
+        "temperature": 0.75,
+        "speech_sample_rate": 24000,
+        "output_audio_codec": "wav",
+    }
+    last = None
+    for attempt in range(len(SARVAM_KEYS)):
+        key = SARVAM_KEYS[_key_i[0] % len(SARVAM_KEYS)]
+        _key_i[0] += 1
+        req = urllib.request.Request(
+            "https://api.sarvam.ai/text-to-speech",
+            data=json.dumps(payload).encode(),
+            headers={"api-subscription-key": key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = json.loads(r.read().decode())
+            audio = base64.b64decode((data.get("audios") or [""])[0])
+            if len(audio) < 5000:
+                raise RuntimeError("audio bahut chhota")
+            p = WORK / "sarvam.wav"
+            p.write_bytes(audio)
+            return load(p)
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+    raise RuntimeError(f"sarvam fail: {last}")
+
+
 def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     from piper import PiperVoice
     from piper.config import SynthesisConfig
 
     pitch_d, rate_d, gain = BHAV.get(bhav, BHAV["neutral"])
+    if ENGINE == "sarvam":
+        y = sarvam_say(normalize_hi(text), cfg, bhav)
+        y = trim(y)
+        y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
+        y = natural_eq(y, cfg.get("lowg", 0.0) * 0.4, cfg.get("highg", 18.0) * 0.35)
+        return (y * gain).astype("float32")
     spoken = normalize_hi(text)   # h-spell hata diya: smoothness > clarity
 
     model = VOICES / f"hi_IN-{cfg['voice']}-medium.onnx"
@@ -297,7 +369,7 @@ def f0_of(y):
 
 # ---------------------------------------------------------------- world
 def bed_track(name, total, gain, offset=0.0):
-    src = load(SND / f"{name}.mp3")
+    src = load(find_sound(name))
     if gain <= 0:
         return np.zeros(total, dtype="float32")
     reps = int(np.ceil(total / max(1, len(src)))) + 1
@@ -310,7 +382,7 @@ def bed_track(name, total, gain, offset=0.0):
 
 
 def one_shot(name, at, total, gain):
-    src = load(SND / f"{name}.mp3") * gain
+    src = load(find_sound(name)) * gain
     out = np.zeros(total, dtype="float32")
     n = min(len(src), total - at)
     if n > 0:
@@ -428,7 +500,7 @@ def main() -> int:
         g = curve(pts)
         if float(np.max(g)) <= 0:
             continue
-        src = load(SND / f"{name}.mp3")
+        src = load(find_sound(name))
         tr = loop_seamless(src, total, rng_off=0.11 * si)
         if dist == "river":
             tr = one_pole_lp(tr, curve(RIVER_CUT)).astype("float32")
