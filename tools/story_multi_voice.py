@@ -238,9 +238,6 @@ def sarvam_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
 
 
 def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
-    from piper import PiperVoice
-    from piper.config import SynthesisConfig
-
     pitch_d, rate_d, gain = BHAV.get(bhav, BHAV["neutral"])
     if ENGINE == "sarvam":
         y = sarvam_say(normalize_hi(text), cfg, bhav)
@@ -249,6 +246,8 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
         y = natural_eq(y, cfg.get("lowg", 0.0) * 0.4, cfg.get("highg", 18.0) * 0.35)
         return (y * gain).astype("float32")
     spoken = normalize_hi(text)   # h-spell hata diya: smoothness > clarity
+    from piper import PiperVoice
+    from piper.config import SynthesisConfig
 
     model = VOICES / f"hi_IN-{cfg['voice']}-medium.onnx"
     v = PiperVoice.load(str(model), config_path=str(model) + ".json")
