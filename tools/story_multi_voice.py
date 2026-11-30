@@ -38,11 +38,11 @@ WORK.mkdir(parents=True, exist_ok=True)
 # ---------------------------------------------------------------- kirdaar
 CAST = {
     "raghav": {"voice": "rohan", "semitones": 0.0, "ls": 1.00, "pause": 0.30,
-               "presence": 2.6},
+               "lowg": 0.0, "highg": 5.5},
     "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.98, "pause": 0.28,
-               "presence": 2.9},
+               "lowg": -3.0, "highg": 0.5},
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
-               "presence": 2.1},
+               "lowg": -24.0, "highg": 3.0},
 }
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
@@ -202,7 +202,7 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     y = trim(y)
     y = squash_gaps(y)
     y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
-    y = bright(y, presence=cfg.get("presence", 1.8))
+    y = natural_eq(y, cfg.get("lowg", 0.0), cfg.get("highg", 18.0))
     return (y * gain).astype("float32")
 
 
@@ -225,13 +225,51 @@ def _bq(kind, f0, q, gdb=0.0):
     return np.array(b), np.array(a)
 
 
-def bright(y, presence=2.3):
-    """Reference bright hai (2086-2187 Hz) — dull hone se hi ruk-ruk lagta hai."""
+def shelf(y, kind, f0, gdb):
     from scipy.signal import lfilter
-    b, a = _bq("hp", 72, 0.75);            y = lfilter(b, a, y)
-    b, a = _bq("peak", 3200, 0.9, presence); y = lfilter(b, a, y)
-    b, a = _bq("peak", 6200, 0.8, 1.45);     y = lfilter(b, a, y)
-    return y.astype("float32")
+    A = 10 ** (gdb / 40.0)
+    w0 = 2 * np.pi * f0 / SR
+    cw, sw = np.cos(w0), np.sin(w0)
+    al = sw / (2 * 0.7)
+    sq = 2 * np.sqrt(A) * al
+    if kind == "low":
+        b = [A * ((A + 1) - (A - 1) * cw + sq), 2 * A * ((A - 1) - (A + 1) * cw),
+             A * ((A + 1) - (A - 1) * cw - sq)]
+        a = [(A + 1) + (A - 1) * cw + sq, -2 * ((A - 1) + (A + 1) * cw),
+             (A + 1) + (A - 1) * cw - sq]
+    else:
+        b = [A * ((A + 1) + (A - 1) * cw + sq), -2 * A * ((A - 1) + (A + 1) * cw),
+             A * ((A + 1) + (A - 1) * cw - sq)]
+        a = [(A + 1) - (A - 1) * cw + sq, 2 * ((A - 1) - (A + 1) * cw),
+             (A + 1) - (A - 1) * cw - sq]
+    return lfilter(np.array(b) / a[0], np.array(a) / a[0], y)
+
+
+def exciter(y, mix=0.22):
+    """Aural exciter — 1.4-4.2k band se naye harmonics banao aur 3.8k ke upar
+    mila do. Isse 'air' aati hai bina noise badhaye. Piper ki asli dikkat yahi
+    thi: 3-12 kHz me sirf 1-4% energy (insaan me 27-30%)."""
+    from scipy.signal import butter, lfilter
+    bh, ah = butter(2, [1400 / 22050, 4200 / 22050], btype="band")
+    band = lfilter(bh, ah, y)
+    harm = np.tanh(band * 3.0)
+    bhh, ahh = butter(2, 3800 / 22050, btype="high")
+    harm = lfilter(bhh, ahh, harm)
+    harm /= (np.max(np.abs(harm)) + 1e-9)
+    return y + mix * harm * np.max(np.abs(y))
+
+
+def natural_eq(y, lowg=0.0, highg=18.0):
+    """Har awaaz ko insaan wale spectral balance par le aao.
+    Target (memory se, natural reference): low 16 / mid 56 / high 28."""
+    from scipy.signal import lfilter
+    b, a = _bq("hp", 60, 0.75)
+    y = lfilter(b, a, y)
+    if abs(lowg) > 0.01:
+        y = shelf(y, "low", 150, lowg)
+    y = shelf(y, "high", 4000, highg)
+    y = exciter(y, 0.09)
+    return (y / (np.max(np.abs(y)) + 1e-9) * 0.9).astype("float32")
 
 
 def centroid(y):
