@@ -38,11 +38,11 @@ CAST = {
     # Teen ASLI alag Piper speakers — isliye sur badalna kam padta hai,
     # aur kam shift = kam artifact = kam robotic.
     "raghav": {"voice": "rohan", "semitones": 0.0, "ls": 0.98, "pause": 0.42,
-               "fx": {"warm": 1.2, "harsh": -2.2, "presence": 1.2, "wet": 0.12}},
-    "champa": {"voice": "priyamvada", "semitones": +4.0, "ls": 0.94, "pause": 0.38,
-               "fx": {"warm": 0.8, "harsh": -2.8, "presence": 1.5, "wet": 0.10}},
+               "fx": {"warm": 1.0, "harsh": -2.8, "presence": 1.6, "wet": 0.05}},
+    "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.94, "pause": 0.38,
+               "fx": {"warm": 0.6, "harsh": -3.2, "presence": 1.8, "wet": 0.05}},
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.18, "pause": 0.62,
-               "fx": {"warm": 2.4, "harsh": -3.0, "presence": 0.6, "wet": 0.17}},
+               "fx": {"warm": 2.0, "harsh": -3.4, "presence": 0.8, "wet": 0.05}},
 }
 
 # ---------------------------------------------------------------- script
@@ -280,20 +280,22 @@ def main() -> int:
         b = a + len(c["audio"])
         n = int(0.18 * SR)
         s = max(0, a - n)
-        duck[s:a] = np.minimum(duck[s:a], np.linspace(1.0, 0.52, a - s))
-        duck[a:b] = np.minimum(duck[a:b], 0.52)
+        duck[s:a] = np.minimum(duck[s:a], np.linspace(1.0, 0.30, a - s))
+        duck[a:b] = np.minimum(duck[a:b], 0.30)
         e = min(total, b + n)
         if e > b:
-            duck[b:e] = np.minimum(duck[b:e], np.linspace(0.52, 1.0, e - b))
+            duck[b:e] = np.minimum(duck[b:e], np.linspace(0.30, 1.0, e - b))
 
-    mix = voice * 1.00 + (bed * 0.88 + fx * 1.00) * duck
+    mix = voice * 1.00 + (bed * 0.40 + fx * 0.55) * duck
     # halka glue + soft clip
-    mix = np.tanh(mix * 1.08)
+    mix = np.clip(mix * 1.05, -0.97, 0.97)
     # master to -16 LUFS ke aas-paas (RMS se)
     mix *= 10 ** ((-16.0 - rms_db(mix)) / 20.0)
+    # soft limiter: -1 dBFS par pakdo, phir chhota safety normalize
+    mix = np.clip(mix, -1.4, 1.4)
+    mix = np.tanh(mix * 0.85) / np.tanh(0.85)   # halka knee, hard clip nahi
     peak = float(np.max(np.abs(mix))) + 1e-9
-    if peak > 0.95:
-        mix *= 0.95 / peak
+    mix *= 0.891 / peak                          # -1 dBFS
 
     wav = WORK / "kahani.wav"
     save_wav(mix, wav)
@@ -303,7 +305,7 @@ def main() -> int:
 
     print("5/5 jaanch…", flush=True)
     # QA sach par: bed/voice ko mix se pehle hi naapo, baad me ghata kar nahi
-    bed_rms = float(np.sqrt(((bed * 0.88 + fx * 1.00) ** 2).mean()))
+    bed_rms = float(np.sqrt(((bed * 0.40 + fx * 0.55) ** 2).mean()))
     voice_rms = float(np.sqrt((voice ** 2).mean()))
     # khaamoshi ke gaps (sirf awaaz me)
     win = int(0.05 * SR)
@@ -347,7 +349,7 @@ def main() -> int:
             "voice_rms": round(voice_rms, 4),
             "long_gaps_ms": [round(g) for g in gaps[:10]],
             "scene_bed_rms": {sc["name"]: round(float(np.sqrt(
-                ((bed * 0.88 + fx * 1.00)[sc["start"]:sc["end"]] ** 2).mean())), 4)
+                ((bed * 0.40 + fx * 0.55)[sc["start"]:sc["end"]] ** 2).mean())), 4)
                 for sc in scenes},
         },
     }
