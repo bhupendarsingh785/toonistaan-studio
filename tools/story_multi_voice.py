@@ -35,9 +35,14 @@ WORK.mkdir(parents=True, exist_ok=True)
 #   raghav  ~ 125-140 Hz  (jawan aadmi)
 #   champa  ~ 270-300 Hz  (bachchi, tez)
 CAST = {
-    "raghav": {"voice": "pratham", "semitones": +1.5, "ls": 0.97, "pause": 0.42},
-    "champa": {"voice": "priyamvada", "semitones": +5.5, "ls": 0.93, "pause": 0.38},
-    "guruji": {"voice": "pratham", "semitones": -3.4, "ls": 1.20, "pause": 0.62},
+    # Teen ASLI alag Piper speakers — isliye sur badalna kam padta hai,
+    # aur kam shift = kam artifact = kam robotic.
+    "raghav": {"voice": "rohan", "semitones": 0.0, "ls": 0.98, "pause": 0.42,
+               "fx": {"warm": 1.2, "harsh": -2.2, "presence": 1.2, "wet": 0.12}},
+    "champa": {"voice": "priyamvada", "semitones": +4.0, "ls": 0.94, "pause": 0.38,
+               "fx": {"warm": 0.8, "harsh": -2.8, "presence": 1.5, "wet": 0.10}},
+    "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.18, "pause": 0.62,
+               "fx": {"warm": 2.4, "harsh": -3.0, "presence": 0.6, "wet": 0.17}},
 }
 
 # ---------------------------------------------------------------- script
@@ -93,7 +98,7 @@ def synth(text: str, cfg: dict) -> np.ndarray:
     model = VOICES / f"hi_IN-{cfg['voice']}-medium.onnx"
     v = PiperVoice.load(str(model), config_path=str(model) + ".json")
     raw = WORK / "raw.wav"
-    sc = SynthesisConfig(length_scale=float(cfg["ls"]), noise_scale=0.60, noise_w_scale=0.72)
+    sc = SynthesisConfig(length_scale=float(cfg["ls"]), noise_scale=0.70, noise_w_scale=0.86)
     with wave.open(str(raw), "wb") as w:
         v.synthesize_wav(text, w, syn_config=sc)
 
@@ -113,9 +118,11 @@ def synth(text: str, cfg: dict) -> np.ndarray:
         out.unlink(missing_ok=True)
     raw.unlink(missing_ok=True)
 
-    # thoda saaf karo: silence trim + halka de-esser style smoothing
+    # ---- robotic hatao: EQ + de-ess + compress + saans + chhota kamra
+    import vfx
     y = trim(y)
-    y = np.tanh(y * 1.05)
+    fx = dict(cfg.get("fx") or {})
+    y = vfx.smooth_chain(y, seed=abs(hash(cfg["voice"])) % 97, **fx)
     return y
 
 
