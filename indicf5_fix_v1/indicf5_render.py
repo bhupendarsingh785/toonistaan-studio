@@ -157,7 +157,15 @@ def build_model(device: str, hf_token: str | None, revision: str | None = None):
     _sig = inspect.signature(load_model)
     _kw = {"mel_spec_type": "vocos", "vocab_file": vocab_path, "device": device}
     if "ckpt_path" in _sig.parameters:
-        _kw["ckpt_path"] = None
+        # f5_tts ckpt_path=None par .split() karta hai -> crash. Aur IndicF5 ka
+        # safetensors uske apne loader se match nahi karta (vocoder._orig_mod.*).
+        # Isliye ek KHAALI state_dict ka dummy .pt dete hain: f5_tts kuch load
+        # nahi karta, aur asli weights hum neeche strict validation ke saath
+        # khud load karte hain.
+        import torch as _torch
+        _dummy = Path(ckpt_path).with_name("_f5_dummy_empty.pt")
+        _torch.save({}, _dummy)
+        _kw["ckpt_path"] = str(_dummy)
     try:
         model = load_model(DiT, MODEL_CFG, **_kw)
     except TypeError as _exc:
