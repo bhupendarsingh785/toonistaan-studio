@@ -157,7 +157,7 @@ def build_model(device: str, hf_token: str | None, revision: str | None = None):
     _sig = inspect.signature(load_model)
     _kw = {"mel_spec_type": "vocos", "vocab_file": vocab_path, "device": device}
     if "ckpt_path" in _sig.parameters:
-        _kw["ckpt_path"] = None
+        _kw["ckpt_path"] = ckpt_path   # asli file do; weights neeche strict load hote hain
     try:
         model = load_model(DiT, MODEL_CFG, **_kw)
     except TypeError as _exc:
