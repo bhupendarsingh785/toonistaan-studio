@@ -150,7 +150,19 @@ def build_model(device: str, hf_token: str | None, revision: str | None = None):
     print(f"      checkpoint: {Path(ckpt_path).name}; vocab: {Path(vocab_path).name}", flush=True)
 
     print("[2/4] Building model architecture…", flush=True)
-    model = load_model(DiT, MODEL_CFG, mel_spec_type="vocos", vocab_file=vocab_path, device=device)
+    # f5-tts ke naye version me load_model ckpt_path maangta hai. Hum weights
+    # baad me khud strict load karte hain, isliye ckpt_path=None bhej dete hain
+    # (aur purane version ke liye fallback bhi rakha hai).
+    import inspect
+    _sig = inspect.signature(load_model)
+    _kw = {"mel_spec_type": "vocos", "vocab_file": vocab_path, "device": device}
+    if "ckpt_path" in _sig.parameters:
+        _kw["ckpt_path"] = None
+    try:
+        model = load_model(DiT, MODEL_CFG, **_kw)
+    except TypeError as _exc:
+        print(f"      load_model fallback ({_exc})", flush=True)
+        model = load_model(DiT, MODEL_CFG, mel_spec_type="vocos", vocab_file=vocab_path, device=device)
 
     print("[3/4] Loading safetensors weights and validating compatibility…", flush=True)
     state = _normalise_state_dict(_load_safetensors(ckpt_path, device))
