@@ -164,7 +164,10 @@ def build_model(device: str, hf_token: str | None, revision: str | None = None):
         # khud load karte hain.
         import torch as _torch
         _dummy = Path(ckpt_path).with_name("_f5_dummy_empty.pt")
-        _torch.save({}, _dummy)
+        # f5_tts 0.6.2 ckpt me 'ema_model_state_dict' / 'model_state_dict' dhoondhta hai.
+        # Khaali dict bhejne par KeyError aata tha, isliye khaali maps bhejte hain —
+        # f5_tts kuch load nahi karta, asli weights neeche strict load hote hain.
+        _torch.save({"ema_model_state_dict": {}, "model_state_dict": {}, "step": 0}, _dummy)
         _kw["ckpt_path"] = str(_dummy)
     try:
         model = load_model(DiT, MODEL_CFG, **_kw)
