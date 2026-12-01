@@ -44,7 +44,7 @@ CAST = {
     "raghav": {"voice": "rohan", "semitones": 0.0, "ls": 1.00, "pause": 0.30,
                "lowg": 0.0, "highg": 5.5,
                "speaker": "ratan_hi_latenight_warm", "pitch": 0.0, "pace": 1.00,
-               "ref": "indicf5/references/raghav-ref.wav",
+               "ref": "arjun-voice/arjun-ref-25s.wav",
                "ref_text": "indicf5/references/raghav-ref.txt"},
     "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.98, "pause": 0.28,
                "lowg": -3.0, "highg": 0.5,
