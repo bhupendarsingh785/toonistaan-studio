@@ -1,0 +1,39 @@
+name: kahani indicf5 official
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".indicf5-trigger"]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q transformers soundfile vocos numpy scipy imageio-ffmpeg huggingface_hub
+      - name: probe
+        run: python -c "
+from transformers import AutoModel
+m = AutoModel.from_pretrained('ai4bharat/IndicF5', trust_remote_code=True)
+print('model loaded:', type(m).__name__)
+"
+      - name: render
+        env:
+          STORY_ENGINE: indicf5o
+          VISUAL_REPO_ROOT: ${{ github.workspace }}
+        run: python tools/story_multi_voice.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kahani-indicf5o
+          path: |
+            tools/kahani-jungle-ke-paar.mp3
+            tools/kahani-jungle-ke-paar.json
+          if-no-files-found: error
+          retention-days: 30

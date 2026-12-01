@@ -298,6 +298,20 @@ def xtts_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
 
 def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     pitch_d, rate_d, gain = BHAV.get(bhav, BHAV["neutral"])
+    if ENGINE == "indicf5o":
+        script = REPO / "tools" / "indicf5_official.py"
+        ref = (REPO / cfg["ref"]).resolve()
+        rtxt = (REPO / cfg["ref_text"]).resolve()
+        out = WORK / "if5o.wav"
+        r = subprocess.run([sys.executable, str(script), text, str(ref), str(rtxt), str(out)],
+                           capture_output=True, text=True, timeout=1800)
+        if not out.is_file() or out.stat().st_size < 2000:
+            raise RuntimeError(f"indicf5 official fail: {(r.stderr or r.stdout)[-500:]}")
+        y = load(out)
+        y = trim(y)
+        y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
+        y = natural_eq(y, cfg.get("lowg", 0.0) - 4.0, 12.0)
+        return (y * gain).astype("float32")
     if ENGINE == "indicf5":
         y = indicf5_say(normalize_hi(text), cfg, bhav)
         y = trim(y)
