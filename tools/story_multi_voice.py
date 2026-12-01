@@ -51,7 +51,7 @@ CAST = {
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
                "lowg": -24.0, "highg": 3.0,
                "speaker": "shubh_hi_stories_dramatic", "pitch": -0.26, "pace": 0.93,
-               "ref": "arjun-voice/voice-bank/char22.wav"},
+               "ref": "arjun-voice/voice-bank/guruji-ref.wav"},
 }
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
