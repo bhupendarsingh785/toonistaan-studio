@@ -19,11 +19,12 @@ jobs:
           pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
           pip install -q transformers soundfile vocos numpy scipy imageio-ffmpeg huggingface_hub
       - name: probe
-        run: python -c "
-from transformers import AutoModel
-m = AutoModel.from_pretrained('ai4bharat/IndicF5', trust_remote_code=True)
-print('model loaded:', type(m).__name__)
-"
+        run: |
+          python - <<'PY2'
+          from transformers import AutoModel
+          m = AutoModel.from_pretrained("ai4bharat/IndicF5", trust_remote_code=True)
+          print("model loaded:", type(m).__name__)
+          PY2
       - name: render
         env:
           STORY_ENGINE: indicf5o
