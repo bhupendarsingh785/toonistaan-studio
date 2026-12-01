@@ -47,11 +47,11 @@ CAST = {
     "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.98, "pause": 0.28,
                "lowg": -3.0, "highg": 0.5,
                "speaker": "chhavi_hi_kids", "pitch": 0.06, "pace": 1.02,
-               "ref": "arjun-voice/voice-bank/char03.wav"},
+               "ref": "indicf5/references/bachcha.wav"},
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
                "lowg": -24.0, "highg": 3.0,
                "speaker": "shubh_hi_stories_dramatic", "pitch": -0.26, "pace": 0.93,
-               "ref": "arjun-voice/voice-bank/char11.wav"},
+               "ref": "arjun-voice/voice-bank/char22.wav"},
 }
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
@@ -278,7 +278,7 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
         y = xtts_say(normalize_hi(text), cfg, bhav)
         y = trim(y)
         y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
-        y = natural_eq(y, cfg.get("lowg", 0.0) * 0.35, cfg.get("highg", 18.0) * 0.3)
+        y = natural_eq(y, cfg.get("lowg", 0.0) - 8.0, 20.0)
         return (y * gain).astype("float32")
     if ENGINE == "sarvam":
         y = sarvam_say(normalize_hi(text), cfg, bhav)
