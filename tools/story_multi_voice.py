@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import wave
 from pathlib import Path
 
@@ -43,15 +44,18 @@ CAST = {
     "raghav": {"voice": "rohan", "semitones": 0.0, "ls": 1.00, "pause": 0.30,
                "lowg": 0.0, "highg": 5.5,
                "speaker": "ratan_hi_latenight_warm", "pitch": 0.0, "pace": 1.00,
-               "ref": "arjun-voice/voice-bank/char30.wav"},
+               "ref": "indicf5/references/raghav-ref.wav",
+               "ref_text": "indicf5/references/raghav-ref.txt"},
     "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.98, "pause": 0.28,
                "lowg": -3.0, "highg": 0.5,
                "speaker": "chhavi_hi_kids", "pitch": 0.06, "pace": 1.02,
-               "ref": "indicf5/references/bachcha.wav"},
+               "ref": "indicf5/references/bachcha.wav",
+               "ref_text": "indicf5/references/bachcha.txt"},
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
                "lowg": -24.0, "highg": 3.0,
                "speaker": "shubh_hi_stories_dramatic", "pitch": -0.26, "pace": 0.93,
-               "ref": "arjun-voice/voice-bank/guruji-ref.wav"},
+               "ref": "indicf5/references/madhur.wav",
+               "ref_text": "indicf5/references/madhur.txt"},
 }
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
@@ -240,6 +244,26 @@ def sarvam_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
     raise RuntimeError(f"sarvam fail: {last}")
 
 
+def indicf5_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
+    """ai4bharat IndicF5 — Indic bhasha ke liye banaya gaya TTS (Hindi XTTS se behtar).
+    Reference + uska transcript dete hain, wahi awaaz clone hoti hai."""
+    script = REPO / "indicf5_fix_v1" / "indicf5_render.py"
+    ref = (REPO / cfg["ref"]).resolve()
+    rtxt = (REPO / cfg["ref_text"]).resolve()
+    if not script.is_file():
+        raise FileNotFoundError(f"indicf5_render.py nahi mila: {script}")
+    if not ref.is_file() or not rtxt.is_file():
+        raise FileNotFoundError(f"reference/transcript nahi mila: {ref} {rtxt}")
+    out = WORK / "if5.wav"
+    r = subprocess.run([sys.executable, str(script), "--text", text,
+                        "--ref-audio", str(ref), "--ref-text", rtxt.read_text().strip(),
+                        "--out", str(out), "--device", "cpu"],
+                       capture_output=True, text=True, timeout=900)
+    if not out.is_file() or out.stat().st_size < 2000:
+        raise RuntimeError(f"indicf5 fail: {(r.stderr or r.stdout)[-400:]}")
+    return load(out)
+
+
 _XTTS = [None]
 
 
@@ -274,6 +298,12 @@ def xtts_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
 
 def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     pitch_d, rate_d, gain = BHAV.get(bhav, BHAV["neutral"])
+    if ENGINE == "indicf5":
+        y = indicf5_say(normalize_hi(text), cfg, bhav)
+        y = trim(y)
+        y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
+        y = natural_eq(y, cfg.get("lowg", 0.0) - 4.0, 14.0)
+        return (y * gain).astype("float32")
     if ENGINE == "xtts":
         y = xtts_say(normalize_hi(text), cfg, bhav)
         y = trim(y)
