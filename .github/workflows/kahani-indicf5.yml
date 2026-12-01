@@ -17,7 +17,7 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r indicf5_fix_v1/requirements-indicf5-fixed.txt imageio-ffmpeg
+          pip install -q -r indicf5_fix_v1/requirements-indicf5-fixed.txt imageio-ffmpeg f5-tts
       - name: render
         env:
           STORY_ENGINE: indicf5
