@@ -42,13 +42,16 @@ WORK.mkdir(parents=True, exist_ok=True)
 CAST = {
     "raghav": {"voice": "rohan", "semitones": 0.0, "ls": 1.00, "pause": 0.30,
                "lowg": 0.0, "highg": 5.5,
-               "speaker": "ratan_hi_latenight_warm", "pitch": 0.0, "pace": 1.00},
+               "speaker": "ratan_hi_latenight_warm", "pitch": 0.0, "pace": 1.00,
+               "ref": "arjun-voice/voice-bank/char30.wav"},
     "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.98, "pause": 0.28,
                "lowg": -3.0, "highg": 0.5,
-               "speaker": "chhavi_hi_kids", "pitch": 0.06, "pace": 1.02},
+               "speaker": "chhavi_hi_kids", "pitch": 0.06, "pace": 1.02,
+               "ref": "arjun-voice/voice-bank/char03.wav"},
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
                "lowg": -24.0, "highg": 3.0,
-               "speaker": "shubh_hi_stories_dramatic", "pitch": -0.26, "pace": 0.93},
+               "speaker": "shubh_hi_stories_dramatic", "pitch": -0.26, "pace": 0.93,
+               "ref": "arjun-voice/voice-bank/char11.wav"},
 }
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
@@ -237,8 +240,37 @@ def sarvam_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
     raise RuntimeError(f"sarvam fail: {last}")
 
 
+_XTTS = [None]
+
+
+def xtts_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
+    """XTTS-v2 zero-shot cloning — voice-bank ki reference se wahi awaaz.
+    Yahi Arjun ka 'apna local engine' hai: har kirdaar ke liye alag reference."""
+    import torch
+    from TTS.api import TTS
+    if _XTTS[0] is None:
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        _XTTS[0] = TTS("tts_models/multilingual/multi-dataset/xtts_v2").to(dev)
+        print(f"   xtts loaded on {dev}", flush=True)
+    _, rate_d, _ = BHAV.get(bhav, BHAV["neutral"])
+    ref = (REPO / cfg["ref"]).resolve()
+    if not ref.is_file():
+        raise FileNotFoundError(f"reference nahi mila: {ref}")
+    out = WORK / "xtts.wav"
+    _XTTS[0].tts_to_file(
+        text=text, file_path=str(out), speaker_wav=str(ref), language="hi",
+        speed=float(cfg.get("ls", 1.0)) / rate_d)
+    return load(out)
+
+
 def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     pitch_d, rate_d, gain = BHAV.get(bhav, BHAV["neutral"])
+    if ENGINE == "xtts":
+        y = xtts_say(normalize_hi(text), cfg, bhav)
+        y = trim(y)
+        y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
+        y = natural_eq(y, cfg.get("lowg", 0.0) * 0.35, cfg.get("highg", 18.0) * 0.3)
+        return (y * gain).astype("float32")
     if ENGINE == "sarvam":
         y = sarvam_say(normalize_hi(text), cfg, bhav)
         y = trim(y)
@@ -603,7 +635,7 @@ def main() -> int:
     report = {
         "story": "जंगल के पार",
         "version": 5,
-        "engine": "local piper (Sarvam nahi)",
+        "engine": ENGINE,
         "narrator": None,
         "duration_sec": round(total / SR, 2),
         "characters": {k: {"voice": v["voice"], "semitones": v["semitones"],
