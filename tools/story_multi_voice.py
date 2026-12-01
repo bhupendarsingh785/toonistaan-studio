@@ -247,6 +247,15 @@ def xtts_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
     """XTTS-v2 zero-shot cloning — voice-bank ki reference se wahi awaaz.
     Yahi Arjun ka 'apna local engine' hai: har kirdaar ke liye alag reference."""
     import torch
+    # naya torch default me weights_only=True karta hai -> XTTS checkpoint load nahi hota.
+    # Yeh workaround zaroori hai (checkpoint hamara hi hai, trusted).
+    if not getattr(torch, "_seetal_patch", False):
+        _orig_load = torch.load
+        def _load(*a, **k):
+            k.setdefault("weights_only", False)
+            return _orig_load(*a, **k)
+        torch.load = _load
+        torch._seetal_patch = True
     from TTS.api import TTS
     if _XTTS[0] is None:
         dev = "cuda" if torch.cuda.is_available() else "cpu"
