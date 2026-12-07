@@ -45,17 +45,17 @@ CAST = {
                "lowg": 0.0, "highg": 5.5,
                "speaker": "ratan_hi_latenight_warm", "pitch": 0.0, "pace": 1.00,
                "ref": "arjun-voice/arjun-ref-25s.wav",
-               "ref_text": "indicf5/references/raghav-ref.txt", "mms_semis": -1.5},
+               "ref_text": "indicf5/references/raghav-ref.txt", "mms_semis": -2.5},
     "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.98, "pause": 0.28,
                "lowg": -3.0, "highg": 0.5,
                "speaker": "chhavi_hi_kids", "pitch": 0.06, "pace": 1.02,
                "ref": "indicf5/references/bachcha.wav",
-               "ref_text": "indicf5/references/bachcha.txt", "mms_semis": 4.5},
+               "ref_text": "indicf5/references/bachcha.txt", "mms_semis": 6.0},
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
                "lowg": -24.0, "highg": 3.0,
                "speaker": "shubh_hi_stories_dramatic", "pitch": -0.26, "pace": 0.93,
                "ref": "indicf5/references/madhur.wav",
-               "ref_text": "indicf5/references/madhur.txt", "mms_semis": -3.5},
+               "ref_text": "indicf5/references/madhur.txt", "mms_semis": -5.0},
 }
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
@@ -334,7 +334,7 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
         y = mms_say(normalize_hi(text), cfg, bhav)
         y = trim(y)
         y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
-        y = natural_eq(y, cfg.get("lowg", 0.0) - 4.0, 10.0)
+        y = natural_eq(y, cfg.get("lowg", 0.0) - 2.0, 18.0)
         return (y * gain).astype("float32")
     if ENGINE == "indicf5o":
         script = REPO / "tools" / "indicf5_official.py"
@@ -462,7 +462,7 @@ def natural_eq(y, lowg=0.0, highg=18.0):
     if abs(lowg) > 0.01:
         y = shelf(y, "low", 150, lowg)
     y = shelf(y, "high", 4000, highg)
-    y = exciter(y, 0.09)
+    y = exciter(y, 0.16)
     return (y / (np.max(np.abs(y)) + 1e-9) * 0.9).astype("float32")
 
 
