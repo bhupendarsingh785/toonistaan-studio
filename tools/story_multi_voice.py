@@ -334,7 +334,7 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
         y = mms_say(normalize_hi(text), cfg, bhav)
         y = trim(y)
         y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
-        y = natural_eq(y, cfg.get("lowg", 0.0) - 2.0, 18.0)
+        y = light_eq(y, presence=3.0)
         return (y * gain).astype("float32")
     if ENGINE == "indicf5o":
         script = REPO / "tools" / "indicf5_official.py"
@@ -453,6 +453,18 @@ def exciter(y, mix=0.22):
     return y + mix * harm * np.max(np.abs(y))
 
 
+def light_eq(y, presence=3.0):
+    """Sirf rumble cut + halka presence. Exciter NAHI — naap se pata chala ki
+    exciter hi buzz paida karta hai (flatness 0.0034 -> 0.0196)."""
+    from scipy.signal import lfilter
+    b, a = _bq("hp", 70, 0.75)
+    y = lfilter(b, a, y)
+    if presence:
+        b, a = _bq("peak", 3200, 0.9, presence)
+        y = lfilter(b, a, y)
+    return (y / (np.max(np.abs(y)) + 1e-9) * 0.9).astype("float32")
+
+
 def natural_eq(y, lowg=0.0, highg=18.0):
     """Har awaaz ko insaan wale spectral balance par le aao.
     Target (memory se, natural reference): low 16 / mid 56 / high 28."""
@@ -462,7 +474,7 @@ def natural_eq(y, lowg=0.0, highg=18.0):
     if abs(lowg) > 0.01:
         y = shelf(y, "low", 150, lowg)
     y = shelf(y, "high", 4000, highg)
-    y = exciter(y, 0.16)
+    y = exciter(y, 0.05)
     return (y / (np.max(np.abs(y)) + 1e-9) * 0.9).astype("float32")
 
 

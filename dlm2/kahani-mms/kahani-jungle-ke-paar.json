@@ -1,0 +1,313 @@
+{
+ "story": "जंगल के पार",
+ "version": 5,
+ "engine": "mms",
+ "narrator": null,
+ "duration_sec": 40.74,
+ "characters": {
+  "raghav": {
+   "voice": "rohan",
+   "semitones": 0.0,
+   "length_scale": 1.0
+  },
+  "champa": {
+   "voice": "priyamvada",
+   "semitones": 2.5,
+   "length_scale": 0.98
+  },
+  "guruji": {
+   "voice": "pratham",
+   "semitones": -1.0,
+   "length_scale": 1.05
+  }
+ },
+ "lines": [
+  {
+   "i": 0,
+   "who": "champa",
+   "bhav": "dar",
+   "start": 2.4,
+   "dur": 3.84,
+   "f0_hz": 238.4,
+   "bright_hz": 3037,
+   "scene": "jungle_deep",
+   "text": "भाई… यह झाड़ी इतनी घनी क्यों है? कुछ दिखता ही नहीं।"
+  },
+  {
+   "i": 1,
+   "who": "raghav",
+   "bhav": "pyaar",
+   "start": 6.41,
+   "dur": 2.5,
+   "f0_hz": 129.9,
+   "bright_hz": 1447,
+   "scene": "jungle_deep",
+   "text": "हाथ पकडे रहो। रास्ता बस थोडा आगे है।"
+  },
+  {
+   "i": 2,
+   "who": "raghav",
+   "bhav": "gussa",
+   "start": 9.58,
+   "dur": 1.5,
+   "f0_hz": 143.2,
+   "bright_hz": 1728,
+   "scene": "bush_push",
+   "text": "सिर नीचे करो, कांटे हैं।"
+  },
+  {
+   "i": 3,
+   "who": "champa",
+   "bhav": "dukh",
+   "start": 11.19,
+   "dur": 2.02,
+   "f0_hz": 196.0,
+   "bright_hz": 2376,
+   "scene": "bush_push",
+   "text": "आह! मेरी उंगली में कांटा लग गया।"
+  },
+  {
+   "i": 4,
+   "who": "raghav",
+   "bhav": "pyaar",
+   "start": 13.38,
+   "dur": 3.04,
+   "f0_hz": 107.6,
+   "bright_hz": 1249,
+   "scene": "bush_push",
+   "text": "दिखाओ… बस एक कांटा है। अब ठीक है।"
+  },
+  {
+   "i": 5,
+   "who": "champa",
+   "bhav": "khushi",
+   "start": 17.1,
+   "dur": 1.57,
+   "f0_hz": 170.6,
+   "bright_hz": 2475,
+   "scene": "river_reveal",
+   "text": "पानी! भाई, देखो, नदी!"
+  },
+  {
+   "i": 6,
+   "who": "raghav",
+   "bhav": "pyaar",
+   "start": 18.84,
+   "dur": 1.18,
+   "f0_hz": 121.3,
+   "bright_hz": 1236,
+   "scene": "river_reveal",
+   "text": "हाँ… अब आराम करो।"
+  },
+  {
+   "i": 7,
+   "who": "guruji",
+   "bhav": "hairani",
+   "start": 20.71,
+   "dur": 3.05,
+   "f0_hz": 140.7,
+   "bright_hz": 1979,
+   "scene": "riverbank",
+   "text": "कौन हो तुम दोनो? इस वक्त जंगल में?"
+  },
+  {
+   "i": 8,
+   "who": "raghav",
+   "bhav": "dukh",
+   "start": 23.85,
+   "dur": 3.02,
+   "f0_hz": 96.2,
+   "bright_hz": 1298,
+   "scene": "riverbank",
+   "text": "गांव जाना था, बाबा। रास्ता भूल गए।"
+  },
+  {
+   "i": 9,
+   "who": "guruji",
+   "bhav": "pyaar",
+   "start": 27.04,
+   "dur": 3.82,
+   "f0_hz": 143.9,
+   "bright_hz": 1390,
+   "scene": "riverbank",
+   "text": "रास्ता भूलते नहीं, बेटा। जंगल रास्ता बदल देता है।"
+  },
+  {
+   "i": 10,
+   "who": "champa",
+   "bhav": "hairani",
+   "start": 31.54,
+   "dur": 2.06,
+   "f0_hz": 215.1,
+   "bright_hz": 2311,
+   "scene": "hut_path",
+   "text": "बाबा, आप यहां अकेले रहते हैं?"
+  },
+  {
+   "i": 11,
+   "who": "guruji",
+   "bhav": "pyaar",
+   "start": 33.77,
+   "dur": 3.8,
+   "f0_hz": 142.7,
+   "bright_hz": 1508,
+   "scene": "hut_path",
+   "text": "जंगल अकेला नहीं रहने देता। चलो, झोपडी पास ही है।"
+  }
+ ],
+ "world_layers": {
+  "forest_deciduous": {
+   "pan": -0.25,
+   "curve": [
+    [
+     0,
+     0.5
+    ],
+    [
+     20.706802721088437,
+     0.4
+    ],
+    [
+     31.54092970521542,
+     0.26
+    ],
+    [
+     40.74126984126984,
+     0.2
+    ]
+   ]
+  },
+  "crickets_night_stereo": {
+   "pan": 0.3,
+   "curve": [
+    [
+     0,
+     0.16
+    ],
+    [
+     17.100544217687077,
+     0.22
+    ],
+    [
+     20.706802721088437,
+     0.28
+    ],
+    [
+     31.54092970521542,
+     0.34
+    ],
+    [
+     40.74126984126984,
+     0.34
+    ]
+   ]
+  },
+  "wind_blowing": {
+   "pan": 0.0,
+   "curve": [
+    [
+     0,
+     0.09
+    ],
+    [
+     17.100544217687077,
+     0.15
+    ],
+    [
+     20.706802721088437,
+     0.1
+    ],
+    [
+     40.74126984126984,
+     0.07
+    ]
+   ]
+  },
+  "flowing_river": {
+   "pan": 0.35,
+   "curve": [
+    [
+     0,
+     0.0
+    ],
+    [
+     10.100544217687077,
+     0.0
+    ],
+    [
+     17.100544217687077,
+     0.14
+    ],
+    [
+     20.706802721088437,
+     0.42
+    ],
+    [
+     31.54092970521542,
+     0.34
+    ],
+    [
+     40.74126984126984,
+     0.3
+    ]
+   ]
+  },
+  "forest_birds_river": {
+   "pan": -0.15,
+   "curve": [
+    [
+     0,
+     0.06
+    ],
+    [
+     17.100544217687077,
+     0.1
+    ],
+    [
+     20.706802721088437,
+     0.16
+    ],
+    [
+     40.74126984126984,
+     0.12
+    ]
+   ]
+  }
+ },
+ "qa": {
+  "mix_rms_dbfs": -18.5,
+  "peak": 0.889,
+  "f0_bands": [
+   96,
+   108,
+   121,
+   130,
+   141,
+   143,
+   144,
+   171,
+   196,
+   215,
+   238
+  ],
+  "brightness_hz": 1618,
+  "inner_gaps_ms": [
+   450,
+   400,
+   850,
+   350,
+   350,
+   550,
+   400,
+   650,
+   300,
+   600,
+   400,
+   350
+  ],
+  "holes_pct": 16.81,
+  "line_gap_s": 0.17,
+  "legato_ms": 70,
+  "scene_break_s": 0.75
+ }
+}
