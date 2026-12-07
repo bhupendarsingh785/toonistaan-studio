@@ -418,10 +418,13 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
         y = natural_eq(y, cfg.get("lowg", 0.0) - 8.0, 20.0)
         return (y * gain).astype("float32")
     if ENGINE == "sarvam":
-        y = sarvam_say(normalize_hi(text), cfg, bhav)
-        y = trim(y)
-        y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
-        y = natural_eq(y, cfg.get("lowg", 0.0) * 0.4, cfg.get("highg", 18.0) * 0.35)
+        def _one(t):
+            z = sarvam_say(t, cfg, bhav)
+            z = trim(z)
+            z = z / (np.max(np.abs(z)) + 1e-9) * 0.9
+            z = light_eq(z, presence=2.0)
+            return humanize_voice(z, seed=hash(cfg.get("speaker", "x")) % 97)
+        y = synth_chunked(text, cfg, bhav, _one)
         return (y * gain).astype("float32")
     spoken = normalize_hi(text)   # h-spell hata diya: smoothness > clarity
     from piper import PiperVoice
