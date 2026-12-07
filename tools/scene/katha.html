@@ -1,0 +1,112 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#05070d;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+const W=1280,H=720;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(W,H); renderer.shadowMap.enabled=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x070b14);
+scene.fog=new THREE.FogExp2(0x0a1020,0.045);
+const cam=new THREE.PerspectiveCamera(45,W/H,0.1,400);
+// moon
+const moon=new THREE.Mesh(new THREE.SphereGeometry(9,32,32),
+  new THREE.MeshBasicMaterial({color:0xdfe9ff}));
+moon.position.set(-40,52,-120); scene.add(moon);
+const glow=new THREE.Sprite(new THREE.SpriteMaterial({
+  color:0x9fc4ff, transparent:true, opacity:0.35,
+  map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;
+  const g=c.getContext('2d').createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(200,225,255,1)');g.addColorStop(1,'rgba(200,225,255,0)');
+  const x=c.getContext('2d');x.fillStyle=g;x.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);})()}));
+glow.scale.set(70,70,1); glow.position.copy(moon.position); scene.add(glow);
+// lights
+scene.add(new THREE.AmbientLight(0x22304a,1.4));
+const moonLight=new THREE.DirectionalLight(0x9db8e8,1.1);
+moonLight.position.set(-30,40,-60); moonLight.castShadow=true;
+moonLight.shadow.mapSize.set(1024,1024); scene.add(moonLight);
+// ground
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400,120,120),
+  new THREE.MeshStandardMaterial({color:0x141a22,roughness:1}));
+ground.rotation.x=-Math.PI/2;
+const pos=ground.geometry.attributes.position;
+for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i);
+  pos.setZ(i,Math.sin(x*0.06)*1.6+Math.cos(y*0.05)*1.2+Math.sin(x*0.21+y*0.17)*0.5);}
+ground.geometry.computeVertexNormals(); ground.receiveShadow=true; scene.add(ground);
+// trees (silhouettes)
+const treeMat=new THREE.MeshStandardMaterial({color:0x0b0f16,roughness:1});
+function tree(x,z,s){
+  const g=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22*s,0.42*s,4.2*s,6),treeMat);
+  trunk.position.y=2.1*s; trunk.castShadow=true; g.add(trunk);
+  for(let i=0;i<5;i++){
+    const b=new THREE.Mesh(new THREE.ConeGeometry(1.5*s,3.4*s,6),treeMat);
+    b.position.y=(3.2+i*1.15)*s; b.rotation.y=i*0.9; b.castShadow=true; g.add(b);
+  }
+  g.position.set(x,0,z); return g;
+}
+for(let i=0;i<26;i++){
+  const a=i/26*Math.PI*2, r=26+Math.random()*22;
+  scene.add(tree(Math.cos(a)*r, Math.sin(a)*r-14, 0.9+Math.random()*0.7));
+}
+// huts
+const hutMat=new THREE.MeshStandardMaterial({color:0x1b1f26,roughness:1});
+const roofMat=new THREE.MeshStandardMaterial({color:0x0e1116,roughness:1});
+function hut(x,z,s,lit){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(5*s,3*s,4.5*s),hutMat);
+  body.position.y=1.5*s; body.castShadow=true; g.add(body);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(4.4*s,2.2*s,4),roofMat);
+  roof.position.y=4.1*s; roof.rotation.y=Math.PI/4; roof.castShadow=true; g.add(roof);
+  if(lit){
+    const win=new THREE.Mesh(new THREE.PlaneGeometry(0.9*s,0.9*s),
+      new THREE.MeshBasicMaterial({color:0xffb257}));
+    win.position.set(1.2*s,1.7*s,2.26*s); g.add(win);
+    const lamp=new THREE.PointLight(0xff9d3c,6,12*s); lamp.position.set(1.2*s,1.7*s,2.6*s); g.add(lamp);
+  }
+  g.position.set(x,0,z); return g;
+}
+scene.add(hut(-7,-6,1.25,true));
+scene.add(hut(6.5,-9,1.0,false));
+scene.add(hut(-16,-13,0.85,false));
+// walking figure (silhouette)
+const fig=new THREE.Group();
+const fMat=new THREE.MeshStandardMaterial({color:0x05070a,roughness:1});
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.32,0.95,4,8),fMat); torso.position.y=1.25; fig.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(0.26,16,16),fMat); head.position.y=1.95; fig.add(head);
+const legL=new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.72,4,6),fMat); legL.position.set(-0.16,0.5,0); fig.add(legL);
+const legR=legL.clone(); legR.position.x=0.16; fig.add(legR);
+fig.traverse(o=>o.castShadow=true);
+scene.add(fig);
+// fireflies
+const flyGeo=new THREE.BufferGeometry();
+const N=140, fp=new Float32Array(N*3);
+for(let i=0;i<N;i++){fp[i*3]=(Math.random()-0.5)*60;fp[i*3+1]=Math.random()*4+0.3;fp[i*3+2]=(Math.random()-0.5)*50;}
+flyGeo.setAttribute('position',new THREE.BufferAttribute(fp,3));
+const flies=new THREE.Points(flyGeo,new THREE.PointsMaterial({color:0xffd27a,size:0.09,transparent:true,opacity:0.85}));
+scene.add(flies);
+
+window.setTime=(t)=>{
+  // camera: dolly from wide to the walking figure
+  const k=Math.min(1,t/12);
+  cam.position.set(-2+Math.sin(t*0.15)*1.2, 3.2-k*0.6, 22-k*9);
+  cam.lookAt(0.4,1.6-k*0.2,0);
+  // figure walks toward camera-left
+  const walk=(t*1.15)%26;
+  fig.position.set(-11+walk,0,3.5);
+  const s=Math.sin(t*6.2);
+  legL.rotation.x=s*0.55; legR.rotation.x=-s*0.55;
+  fig.position.y=Math.abs(Math.sin(t*6.2))*0.05;
+  flies.rotation.y=t*0.03;
+  flies.material.opacity=0.55+0.35*Math.sin(t*1.7);
+  glow.material.opacity=0.30+0.06*Math.sin(t*0.8);
+  renderer.render(scene,cam);
+};
+window.READY=true;
+renderer.render(scene,cam);
+</script></body></html>
