@@ -627,7 +627,7 @@ def main() -> int:
                            (t_bank, 0.42), (t_hut, 0.34), (dur, 0.30)], 0.35, "river"),
         "forest_birds_river": ([(0, 0.06), (t_river, 0.10), (t_bank, 0.16), (dur, 0.12)], -0.15, None),
     }
-    RIVER_CUT = [(0, 700), (max(0, t_river - 7), 700), (t_river, 1400), (t_bank, 9000), (dur, 9000)]
+    RIVER_CUT = [(0, 700), (max(0, t_river - 7), 700), (t_river, 1400), (t_bank, 7000), (dur, 7000)]
 
     left = np.zeros(total, dtype="float32")
     right = np.zeros(total, dtype="float32")
@@ -640,7 +640,7 @@ def main() -> int:
         # asli duniya ki awaaz chubhti nahi — 6.5 kHz ke upar halka lowpass.
         # Naap: bina filter bed ka HF>6k 32% tha (awaaz se bhi zyada) = buzz.
         from scipy.signal import butter, lfilter as _lf
-        _b, _a = butter(2, 6500 / (SR / 2), btype="low")
+        _b, _a = butter(4, 4500 / (SR / 2), btype="low")
         tr = _lf(_b, _a, tr).astype("float32")
         if dist == "river":
             tr = one_pole_lp(tr, curve(RIVER_CUT)).astype("float32")
@@ -681,8 +681,10 @@ def main() -> int:
 
     print("4/6 room tone + ducking + stereo mix…", flush=True)
     rng = np.random.default_rng(11)
-    tl = rng.standard_normal(total).astype("float32") * 10 ** (-50 / 20)
-    tr_ = rng.standard_normal(total).astype("float32") * 10 ** (-50 / 20)
+    from scipy.signal import butter as _bt, lfilter as _lf2
+    _rb, _ra = _bt(4, 3000 / (SR / 2), btype="low")
+    tl = _lf2(_rb, _ra, rng.standard_normal(total).astype("float32")) * 10 ** (-46 / 20)
+    tr_ = _lf2(_rb, _ra, rng.standard_normal(total).astype("float32")) * 10 ** (-46 / 20)
 
     win = int(0.02 * SR)
     venv = np.array([np.sqrt((voice[i:i + win] ** 2).mean())
@@ -695,8 +697,8 @@ def main() -> int:
     pres = np.interp(np.arange(total), np.arange(len(pres)) * win, pres)
     duck = (1.0 - 0.38 * pres).astype("float32")
 
-    bedl = (left * 0.30 + fxl * 0.45) * duck + tl
-    bedr = (right * 0.30 + fxr * 0.45) * duck + tr_
+    bedl = (left * 0.26 + fxl * 0.42) * duck + tl
+    bedr = (right * 0.26 + fxr * 0.42) * duck + tr_
     vl = voice
     vr = voice
     ml = vl + bedl
