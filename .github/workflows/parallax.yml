@@ -1,0 +1,49 @@
+name: parallax shots (depth 3d)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".px-trigger"]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q transformers pillow numpy playwright
+          python -m playwright install --with-deps chromium
+      - name: depth
+        run: python tools/make_depth.py assets/refs assets/depth
+      - name: shots
+        run: |
+          set -e
+          i=0
+          for f in assets/refs/*.jpg; do
+            b=$(basename "$f" .jpg)
+            d="assets/depth/${b}_depth.png"
+            [ -f "$d" ] || continue
+            case $((i % 3)) in
+              0) mv=dolly_in ;; 1) mv=orbit_left ;; *) mv=pan_right ;;
+            esac
+            PIMG="$PWD/$f" PDEP="$PWD/$d" MOVE=$mv DUR=8 POUT="assets/shot_${i}.mp4" \
+              python tools/render_parallax.py
+            i=$((i+1))
+          done
+          ls assets/shot_*.mp4 > /dev/null
+          for f in assets/shot_*.mp4; do echo "file '$PWD/$f'"; done > assets/list.txt
+          ffmpeg -v quiet -y -f concat -safe 0 -i assets/list.txt -c copy assets/parallax-reel.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parallax
+          path: |
+            assets/parallax-reel.mp4
+            assets/depth/*.png
+          if-no-files-found: error
+          retention-days: 14

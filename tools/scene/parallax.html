@@ -1,0 +1,49 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+const W=1280,H=720;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+R.setSize(W,H); R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.0;
+document.body.appendChild(R.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(38,W/H,0.05,100);
+const q=new URLSearchParams(location.search);
+const IMG=q.get('img'), DEP=q.get('depth'), MOVE=q.get('move')||'dolly_in';
+const tex=new THREE.TextureLoader();
+const map=tex.load(IMG), dep=tex.load(DEP);
+Promise.all([map,dep]).then(([m,d])=>{
+  m.colorSpace=THREE.SRGBColorSpace;
+  // depth ke hisaab se mesh ko toda (real parallax)
+  const segX=220, segY=124;
+  const geo=new THREE.PlaneGeometry(16,9,segX,segY);
+  const mat=new THREE.ShaderMaterial({
+    uniforms:{uMap:{value:m},uDep:{value:d},uAmt:{value:1.0}},
+    vertexShader:`
+      uniform sampler2D uDep; uniform float uAmt; varying vec2 vUv;
+      void main(){ vUv=uv;
+        float dv=texture2D(uDep,uv).r;
+        vec3 p=position;
+        p.z += (dv-0.5)*uAmt*5.2;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
+    fragmentShader:`
+      uniform sampler2D uMap; varying vec2 vUv;
+      void main(){ gl_FragColor=texture2D(uMap,vUv); }`
+  });
+  const mesh=new THREE.Mesh(geo,mat); scene.add(mesh);
+  window.__mesh=mesh; window.__mat=mat;
+  window.READY=true;
+});
+window.setTime=(t)=>{
+  const p=Math.min(1,t/12);
+  if(MOVE==='dolly_in'){ cam.position.set(0,0,7.4-p*2.6); }
+  else if(MOVE==='dolly_out'){ cam.position.set(0,0,4.8+p*2.6); }
+  else if(MOVE==='orbit_left'){ cam.position.set(-2.2+p*3.0,0.25,6.2-p*0.8); }
+  else if(MOVE==='orbit_right'){ cam.position.set(2.2-p*3.0,0.25,6.2-p*0.8); }
+  else if(MOVE==='pan_left'){ cam.position.set(1.4-p*2.8,0.1,6.4); }
+  else { cam.position.set(-1.4+p*2.8,0.1,6.4); }
+  cam.lookAt(0,0,0);
+  R.render(scene,cam);
+};
+</script></body></html>
