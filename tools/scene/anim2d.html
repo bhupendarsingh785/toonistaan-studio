@@ -31,20 +31,29 @@ function hut(cx,base,sc,col,lit){
 }
 
 function person(cx,base,sc,col,ph,flip){
+  // asli proportion: sir 1/7.5, kandhe chauda, saree neeche failti
   x.save(); x.translate(cx,base); x.scale(flip?-sc:sc,sc); x.fillStyle=col;
-  const sw=Math.sin(ph)*0.55, aw=Math.sin(ph)*0.42;
-  // legs
-  x.save(); x.rotate(sw); x.fillRect(-6,-64,11,64); x.restore();
-  x.save(); x.rotate(-sw); x.fillRect(-4,-64,11,64); x.restore();
-  // body (saree/coat)
-  x.beginPath(); x.moveTo(-14,-66); x.lineTo(14,-66); x.lineTo(19,-4); x.lineTo(-19,-4); x.closePath(); x.fill();
-  // arms
-  x.save(); x.translate(-12,-118); x.rotate(-aw); x.fillRect(-4,0,8,52); x.restore();
-  x.save(); x.translate(12,-118); x.rotate(aw); x.fillRect(-4,0,8,52); x.restore();
-  // head
-  x.beginPath(); x.arc(0,-128,13,0,Math.PI*2); x.fill();
-  // hair bun
-  x.beginPath(); x.arc(-9,-134,7,0,Math.PI*2); x.fill();
+  const sw=Math.sin(ph)*0.42, aw=Math.sin(ph)*0.30;
+  const HIP=-62, SHOULDER=-112, HEADY=-126;
+  // taang
+  x.save(); x.translate(-8,HIP); x.rotate(sw*0.8); x.fillRect(-6,0,12,62); x.restore();
+  x.save(); x.translate(8,HIP);  x.rotate(-sw*0.8); x.fillRect(-6,0,12,62); x.restore();
+  // saree / dhoti — neeche chaudi
+  x.beginPath();
+  x.moveTo(-15,SHOULDER+6); x.lineTo(15,SHOULDER+6);
+  x.lineTo(21,HIP+10); x.lineTo(16,0); x.lineTo(-16,0); x.lineTo(-21,HIP+10);
+  x.closePath(); x.fill();
+  // kandhe
+  x.beginPath(); x.ellipse(0,SHOULDER,17,9,0,0,Math.PI*2); x.fill();
+  // baazu
+  x.save(); x.translate(-15,SHOULDER+4); x.rotate(-aw); x.fillRect(-4.5,0,9,50); x.restore();
+  x.save(); x.translate(15,SHOULDER+4);  x.rotate(aw);  x.fillRect(-4.5,0,9,50); x.restore();
+  // gardan
+  x.fillRect(-5,HEADY+8,10,10);
+  // sir
+  x.beginPath(); x.arc(0,HEADY,12,0,Math.PI*2); x.fill();
+  // jooda (hair bun)
+  x.beginPath(); x.arc(-8,HEADY-7,6,0,Math.PI*2); x.fill();
   x.restore();
 }
 
@@ -121,10 +130,10 @@ function draw(t){
 
   fogBand(H*0.70, 200, 0.28, S.fog);
   // kirdaar fog ke BAAD — saaf dikhe, halka rim light
-  x.save();
-  x.shadowColor='rgba(190,215,245,0.55)'; x.shadowBlur=26;
-  person(cx, H*0.93, 1.55, '#04060a', ph, false);
-  x.restore();
+  person(cx, H*0.94, 1.62, '#04060a', ph, false);
+  // patli rim light — silhai zameen se alag dikhe
+  x.save(); x.globalCompositeOperation='lighter'; x.globalAlpha=0.10;
+  person(cx, H*0.94, 1.62, '#7fa8d8', ph, false); x.restore();
   if(SCENE!=='corridor') fireflies(t, 60);
   // vignette
   const vg=x.createRadialGradient(W/2,H/2,H*0.30,W/2,H/2,H*0.86);
