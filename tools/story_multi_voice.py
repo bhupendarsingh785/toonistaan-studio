@@ -653,6 +653,38 @@ def text_events(text, at, total, fxl, fxr):
             fxr += shot * 0.6
 
 
+# ---------------------------------------------------------------- physics
+C_SOUND = 343.0          # m/s, hawa me (20 C)
+
+
+def spatialize(src, distance_m, azimuth_deg, *, sr=SR, air_absorb=True, ref_m=1.0):
+    """Asli physics se jagah do:
+      * gain   : 1/r (inverse distance) — 1 m ko reference maan kar
+      * delay  : r / 343 m/s  (door ki awaaz der se aati hai)
+      * air    : hawa HF kha jaati hai — doori ke saath lowpass neeche aata hai
+      * pan    : disha (azimuth) se baayein/daayein
+    """
+    d = max(0.25, float(distance_m))
+    # 1) hawa ka absorption: cutoff = 20k / (1 + 0.12 d)
+    if air_absorb:
+        from scipy.signal import butter as _b, lfilter as _l
+        cut = min(18000.0, 20000.0 / (1.0 + 0.12 * d))
+        bb, aa = _b(2, max(300.0, cut) / (sr / 2), btype="low")
+        src = _l(bb, aa, src).astype("float32")
+    # 2) doori ka gain (1/r), 1 m par 1.0
+    g = ref_m / d
+    src = (src * g).astype("float32")
+    # 3) awaaz ki raftaar se deri
+    n = int(d / C_SOUND * sr)
+    if n > 0:
+        src = np.concatenate([np.zeros(n, dtype="float32"), src])[:len(src) + n]
+    # 4) disha -> pan (equal power)
+    th = np.deg2rad(float(azimuth_deg))
+    gl = float(np.cos((np.sin(th) + 1) * np.pi / 4))
+    gr = float(np.sin((np.sin(th) + 1) * np.pi / 4))
+    return src * gl, src * gr
+
+
 # ---------------------------------------------------------------- main
 def main() -> int:
     print("1/6 lines ki awaaz…", flush=True)
@@ -773,10 +805,24 @@ def main() -> int:
         if dist == "river":
             tr = one_pole_lp(tr, curve(RIVER_CUT)).astype("float32")
         tr = tr * g
-        gl = float(np.cos((panv + 1) * np.pi / 4))
-        gr = float(np.sin((panv + 1) * np.pi / 4))
-        left += tr * gl
-        right += tr * gr
+        # physics: doori (metre) + disha se asli jagah. Nadi door se paas aati hai.
+        DIST = {"forest_deciduous": 12.0, "crickets_night_stereo": 9.0,
+                "wind_blowing": 22.0, "forest_birds_river": 15.0}
+        if name == "flowing_river":
+            # 55 m se shuru, kinare par 6 m — wahi curve jo lowpass chalata hai
+            dcurve = np.interp(np.arange(total) / SR,
+                               [0, max(0, t_river - 7), t_river, t_bank, dur],
+                               [55.0, 50.0, 26.0, 7.0, 6.0]).astype("float32")
+        else:
+            dcurve = np.full(total, DIST.get(name, 10.0), dtype="float32")
+        g_env = (1.0 / np.maximum(0.25, dcurve)) * 3.0      # 1/r, makeup 3
+        sl = tr * g_env
+        sr_ = tr * g_env
+        th = np.deg2rad(float(panv) * 70.0)
+        sl = sl * float(np.cos((np.sin(th) + 1) * np.pi / 4))
+        sr_ = sr_ * float(np.sin((np.sin(th) + 1) * np.pi / 4))
+        left += sl[:total]
+        right += sr_[:total]
         print(f"   {name:24} peak {float(np.max(np.abs(tr))):.3f}  pan {panv:+.2f}", flush=True)
 
     print("3/6 kadam + jhaadi (chalne ke saath, ground ke hisaab se)…", flush=True)
