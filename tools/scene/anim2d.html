@@ -50,8 +50,8 @@ function person(cx,base,sc,ph,flip,opt){
   }
   // saree (neeche chaudi, pleats)
   x.fillStyle=cloth; x.beginPath();
-  x.moveTo(-14,SH+4); x.lineTo(14,SH+4); x.lineTo(20,HIP+6); x.lineTo(15,2);
-  x.lineTo(-15,2); x.lineTo(-20,HIP+6); x.closePath(); x.fill();
+  x.moveTo(-12,SH+4); x.lineTo(12,SH+4); x.lineTo(17,HIP+6); x.lineTo(13,2);
+  x.lineTo(-13,2); x.lineTo(-17,HIP+6); x.closePath(); x.fill();
   // pleats
   x.strokeStyle=clothD; x.lineWidth=1.2;
   for(let i=-2;i<=2;i++){ x.beginPath(); x.moveTo(i*5,HIP-6); x.lineTo(i*6.5,4); x.stroke(); }
@@ -170,6 +170,9 @@ function draw(t){
 
   fogBand(H*0.70, 200, 0.28, S.fog);
   // kirdaar fog ke BAAD — saaf dikhe, halka rim light
+  // parchhai
+  x.save(); x.globalAlpha=0.45; x.fillStyle='#000';
+  x.beginPath(); x.ellipse(cx, H*0.958, 46, 9, 0, 0, Math.PI*2); x.fill(); x.restore();
   const OPTS={skin:'#e8b48c',skinD:'#c9926b',cloth:'#b03a2e',clothD:'#7d2419',hair:'#160f0a'};
   person(cx, H*0.95, 1.72, ph, false, OPTS);
   if(SCENE!=='corridor') fireflies(t, 60);
