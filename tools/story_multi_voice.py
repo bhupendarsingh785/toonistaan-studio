@@ -60,13 +60,14 @@ CAST = {
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
 BHAV = {
+    # (sur semitone, raftaar, zor)  — ab poora, halka nahi
     "neutral": (0.0, 1.00, 1.00),
-    "khushi": (+0.6, 1.015, 1.06),
-    "dukh": (-0.5, 0.985, 0.93),
-    "gussa": (+0.4, 1.015, 1.10),
-    "dar": (+0.6, 1.02, 0.92),
-    "pyaar": (+0.2, 0.992, 0.97),
-    "hairani": (+0.7, 1.012, 1.04),
+    "khushi": (+1.2, 1.07, 1.10),
+    "dukh": (-1.0, 0.92, 0.88),
+    "gussa": (+0.8, 1.06, 1.18),
+    "dar": (+1.2, 1.08, 0.88),
+    "pyaar": (+0.4, 0.96, 0.95),
+    "hairani": (+1.5, 1.04, 1.08),
 }
 
 # ---------------------------------------------------------------- script
@@ -100,6 +101,12 @@ LEGATO = 0.07          # line ke tail ko agle line ke head me mila do (silai dik
 
 
 # ------------------------------------------------------------ text prep
+PRONOUNCE = {
+    "झाड़ी": "झाडी", "झाड़ियाँ": "झाडियां", "काँटा": "कांटा", "कांटे": "कांटे",
+    "उंगली": "उंगली", "छत": "छत", "धुआं": "धुआं", "बारिश": "बारिश",
+    "अंधेरा": "अंधेरा", "झोपड़ी": "झोपडी", "सीढ़ी": "सीढी", "खिड़की": "खिडकी",
+    "मुश्किल": "मुशकिल", "हिम्मत": "हिम्मत", "शाम": "शाम", "जंगल": "जंगल",
+}
 NUKTA_HARD = {"झाड़ियाँ": "झाड़ी", "भैया": "भाई", "वक़्त": "वक्त", "झोपड़ी": "झोपडी",
               "उँगली": "उंगली", "काँटे": "कांटे", "गाँव": "गांव", "हाँ": "हां",
               "यहाँ": "यहां", "दोनों": "दोनो"}
@@ -109,6 +116,8 @@ HSPELL = [("ख", "क्ह"), ("घ", "ग्ह"), ("छ", "च्ह"), ("�
 
 
 def normalize_hi(text: str) -> str:
+    for k, v in PRONOUNCE.items():
+        text = text.replace(k, v)
     for k, v in NUKTA_HARD.items():
         text = text.replace(k, v)
     text = text.replace("\u093c", "")          # nukta
@@ -215,8 +224,8 @@ def sarvam_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
         "language_code": "hi-IN",
         "speaker": cfg["speaker"],
         "model": os.environ.get("SARVAM_MODEL", "bulbul:v4-flash"),
-        "pitch": round(float(cfg.get("pitch", 0.0)) + pitch_d * 0.02, 3),
-        "pace": round(float(cfg.get("pace", 1.0)) * (1 + (rate_d - 1) * 0.35), 3),
+        "pitch": round(float(cfg.get("pitch", 0.0)) + pitch_d * 0.045, 3),
+        "pace": round(float(cfg.get("pace", 1.0)) * (1 + (rate_d - 1) * 0.75), 3),
         "loudness": 1.0,
         "temperature": 0.75,
         "speech_sample_rate": 24000,
@@ -605,6 +614,45 @@ def one_shot(name, at, total, gain):
     return out
 
 
+# text se duniya ki awaaz — har cheez ka apna sound (Arjun ka brief)
+SOUND_MAP = [
+    # (shabd, sound file, gain, kis line ke shuru se)
+    ("हाथ पकड", "cloth_rustle", 0.55, 0.05),      # ek dusre ko chhoona / gharshan
+    ("पकड़", "cloth_rustle", 0.40, 0.10),
+    ("झाड़ी", "bush_rustling", 0.50, 0.05),
+    ("झाड", "bush_rustling", 0.45, 0.05),
+    ("जंगल", "leaves_dry", 0.25, 0.15),
+    ("कांटा", "branch_crack", 0.45, 0.25),
+    ("उंगली", "cloth_rustle", 0.30, 0.10),
+    ("सीढी", "steps_stairs_up", 0.55, 0.10),
+    ("सीढ़ी", "steps_stairs_up", 0.55, 0.10),
+    ("कंकड", "steps_gravel", 0.45, 0.10),
+    ("पथरील", "steps_gravel", 0.45, 0.10),
+    ("कीचड", "steps_muddy_road", 0.45, 0.10),
+    ("मिट्टी", "steps_muddy_road", 0.35, 0.10),
+    ("खिडकी", "wind_shaking_windows", 0.30, 0.10),
+    ("खिड़की", "wind_shaking_windows", 0.30, 0.10),
+    ("साइकिल", "bike_bell", 0.40, 0.20),
+    ("रात", "cicada_insects", 0.28, 0.10),
+    ("झींगुर", "cicada_insects", 0.35, 0.10),
+    ("दरवाजा", "wood_creak", 0.45, 0.15),
+    ("लकडी", "wood_knock", 0.35, 0.15),
+]
+
+
+def text_events(text, at, total, fxl, fxr):
+    """Line ke shabdon se duniya ki awaaz — ek jagah se."""
+    low = text
+    for word, snd, g, off in SOUND_MAP:
+        if word in low:
+            try:
+                shot = one_shot(snd, at + int(off * SR), total, g)
+            except FileNotFoundError:
+                continue
+            fxl += shot * 0.7
+            fxr += shot * 0.6
+
+
 # ---------------------------------------------------------------- main
 def main() -> int:
     print("1/6 lines ki awaaz…", flush=True)
@@ -735,6 +783,7 @@ def main() -> int:
     fxl = np.zeros(total, dtype="float32")
     fxr = np.zeros(total, dtype="float32")
     for c in clips:
+        text_events(c["text"], c["start"], total, fxl, fxr)
         if not c["moving"]:
             continue
         a, d = c["start"], len(c["audio"])
