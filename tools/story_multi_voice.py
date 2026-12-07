@@ -328,13 +328,68 @@ def xtts_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
     return load(out)
 
 
+_HN = [None]
+
+
+def hindi_natural():
+    """astra/hindi_natural.py — numbers -> Hindi shabd, Hinglish -> Devanagari,
+    aur sahi pause (comma 0.35 s, vakya 0.6 s, 'लेकिन/फिर' 0.18 s).
+    Yahi 'insaan jaisa' aur 'parayi' awaaz ka asli farak hai."""
+    if _HN[0] is None:
+        import importlib.util
+        p = REPO / "astra" / "hindi_natural.py"
+        if not p.is_file():
+            _HN[0] = False
+        else:
+            spec = importlib.util.spec_from_file_location("hindi_natural", p)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _HN[0] = mod
+    return _HN[0]
+
+
+def prepare_text(text: str) -> str:
+    hn = hindi_natural()
+    if not hn:
+        return normalize_hi(text)
+    t = normalize_hi(text)
+    try:
+        t = hn.dehinglish(t)
+        t = hn.normalize_text(t)
+    except Exception:
+        pass
+    return t
+
+
+def synth_chunked(text: str, cfg: dict, bhav: str, one) -> np.ndarray:
+    """Line ko natural tukdon me todo, har tukde ke baad sahi pause."""
+    hn = hindi_natural()
+    chunks = None
+    if hn:
+        try:
+            chunks = hn.naturalize(prepare_text(text))
+        except Exception:
+            chunks = None
+    if not chunks:
+        return one(prepare_text(text))
+    out = []
+    for ch in chunks:
+        seg = one(ch["text"])
+        out.append(seg)
+        pause = float(ch.get("pause_after") or 0.0)
+        if pause > 0:
+            out.append(np.zeros(int(pause * SR), dtype="float32"))
+    return np.concatenate(out) if out else one(prepare_text(text))
+
+
 def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     pitch_d, rate_d, gain = BHAV.get(bhav, BHAV["neutral"])
     if ENGINE == "mms":
-        y = mms_say(normalize_hi(text), cfg, bhav)
+        y = synth_chunked(text, cfg, bhav, lambda t: mms_say(t, cfg, bhav))
         y = trim(y)
         y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
         y = light_eq(y, presence=3.0)
+        y = humanize_voice(y, seed=hash(cfg.get("voice", "x")) % 97)
         return (y * gain).astype("float32")
     if ENGINE == "indicf5o":
         script = REPO / "tools" / "indicf5_official.py"
@@ -451,6 +506,28 @@ def exciter(y, mix=0.22):
     harm = lfilter(bhh, ahh, harm)
     harm /= (np.max(np.abs(harm)) + 1e-9)
     return y + mix * harm * np.max(np.abs(y))
+
+
+def humanize_voice(y, breath_level=0.006, wet=0.05, seed=0):
+    """Insaan jaisa: line se pehle halki saans + chhota kamra.
+    Buzz nahi — breath lowpass hai, room ka IR bhi lowpass."""
+    from scipy.signal import butter, lfilter, fftconvolve
+    rng = np.random.default_rng(seed)
+    # saans
+    n = int(0.14 * SR)
+    br = rng.standard_normal(n).astype("float32")
+    b1, a1 = butter(2, 2200 / (SR / 2), btype="low"); br = lfilter(b1, a1, br)
+    b2, a2 = butter(2, 500 / (SR / 2), btype="high");  br = lfilter(b2, a2, br)
+    br *= np.linspace(0, 1, n) ** 2 * np.linspace(1, 0, n) ** 0.5
+    br *= breath_level / (np.max(np.abs(br)) + 1e-9)
+    y = np.concatenate([br.astype("float32"), y])
+    # chhota kamra (IR bhi 5 kHz tak hi)
+    m = int(0.30 * SR)
+    ir = rng.standard_normal(m).astype("float32") * np.exp(-np.arange(m) / (m * 0.26))
+    bi, ai = butter(2, 5000 / (SR / 2), btype="low"); ir = lfilter(bi, ai, ir)
+    ir /= (np.max(np.abs(ir)) + 1e-9)
+    w = fftconvolve(y, ir, mode="full")[:len(y)]
+    return ((1 - wet) * y + wet * w).astype("float32")
 
 
 def light_eq(y, presence=3.0):
