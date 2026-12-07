@@ -106,11 +106,11 @@ SETS.village=()=>{ fog(0x16203a,0.030); sky(); ground(0x2a3242,0.032,1.4);
   return {f,fl};
 };
 
-SETS.jungle=()=>{ fog(0x0e1a16,0.055); sky([-30,45,-90],0xdfe9ff,0x2a3a3a,1.8,1.6,0xa8c8b8); ground(0x1e2a24,0.05,1.8);
+SETS.jungle=()=>{ fog(0x2a3f38,0.042); sky([-26,40,-70],0xeaf4ff,0x4a6a5c,3.4,3.0,0xcfe6d8); ground(0x3a5244,0.05,1.8);
   for(let i=0;i<90;i++){const a=Math.random()*Math.PI*2,r=9+Math.random()*38;
     const x=Math.cos(a)*r, z=Math.sin(a)*r;
     if(Math.abs(x)<4.5 && z>-6 && z<16) continue;   // camera ka rasta khaali
-    scene.add(pine(x,z,0.7+Math.random()*0.9,0x14201a));}
+    scene.add(pine(x,z,0.7+Math.random()*0.9,0x24382c));}
   const f=person({cloth:0x2b2f3a}); scene.add(f);
   return {f};
 };
@@ -130,7 +130,7 @@ SETS.river=()=>{ fog(0x9fb8cc,0.022); sky([-30,60,-100],0xfff3e0,0xb8c8d8,2.6,2.
   return {f,water};
 };
 
-SETS.room=()=>{ fog(0x10141c,0.028); sky([10,30,20],0xdfe9ff,0x2a3040,1.9,1.1,0xa8b8d0);
+SETS.room=()=>{ fog(0x1a2028,0.022); sky([10,30,20],0xdfe9ff,0x3a4458,3.0,1.8,0xb8c8e0);
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(60,60),M(0x2a2f38)); fl.rotation.x=-Math.PI/2; fl.receiveShadow=true; scene.add(fl);
   const wall=(x,z,ry)=>{const w=new THREE.Mesh(new THREE.BoxGeometry(12,6,0.3),M(0x3a4048)); w.position.set(x,3,z); w.rotation.y=ry; w.receiveShadow=true; w.castShadow=true; scene.add(w); return w;};
   wall(0,-6,0); wall(-6,0,Math.PI/2); wall(6,0,Math.PI/2);
@@ -142,7 +142,7 @@ SETS.room=()=>{ fog(0x10141c,0.028); sky([10,30,20],0xdfe9ff,0x2a3040,1.9,1.1,0x
   return {f};
 };
 
-SETS.station=()=>{ fog(0x0b1018,0.045); sky([-20,50,-80],0xdfe9ff,0x223040,1.7,1.4,0x9db8e8);
+SETS.station=()=>{ fog(0x1a2430,0.035); sky([-20,50,-80],0xdfe9ff,0x36485e,3.2,2.6,0xb8cdf0);
   ground(0x232830,0.06,0.5);
   const plat=new THREE.Mesh(new THREE.BoxGeometry(90,0.6,10),M(0x3a4048)); plat.position.set(0,0.3,4); plat.receiveShadow=true; scene.add(plat);
   for(let i=0;i<2;i++){const rail=new THREE.Mesh(new THREE.BoxGeometry(200,0.12,0.12),M(0x6a7280,0.5));
@@ -170,7 +170,7 @@ window.setTime=(t)=>{
     if(S.f){ const p=(t*1.15)%30; S.f.position.set(-13+p,0,4.2); walk(S.f,t,1.15); }
     if(S.fl){ S.fl.rotation.y=t*0.02; S.fl.material.opacity=0.5+0.35*Math.sin(t*1.6); }
   } else if(set==='jungle'){
-    cam.position.set(Math.sin(t*0.18)*3.2, 2.0+Math.sin(t*0.4)*0.12, 13-Math.min(9,t*0.35));
+    cam.position.set(Math.sin(t*0.18)*2.4, 2.6+Math.sin(t*0.4)*0.10, 14-Math.min(8,t*0.30));
     cam.lookAt(Math.sin(t*0.18)*1.2,1.5,0);
     if(S.f){ S.f.position.set(1.4,0,-2); S.f.rotation.y=Math.PI+0.3; walk(S.f,t,1.0,0.7); }
   } else if(set==='river'){
