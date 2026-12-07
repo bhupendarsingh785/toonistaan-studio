@@ -11,6 +11,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import story_multi_voice as K
+import physics_core as PH
 
 SR = K.SR
 REPO = K.REPO
@@ -83,18 +84,29 @@ def main():
         if c["audio"] is not None:
             voice[c["start"]:c["start"] + len(c["audio"])] += c["audio"]
 
-    # duniya (physics ke saath)
+    # duniya — PERMANENT PHYSICS CORE se (doori, disha, hawa, deri)
+    LIS = PH.Listener(x=0.0, y=0.0, z=1.6, facing_deg=0.0)
+    WORLD_POS = {                    # (x, y, z) metre me — asli jagah
+        "forest_deciduous":      PH.Source(x=-14.0, y=16.0, z=6.0, gain=1.0),
+        "crickets_night_stereo": PH.Source(x=7.0, y=9.0, z=0.4, gain=1.1),
+        "wind_blowing":          PH.Source(x=2.0, y=30.0, z=9.0, gain=0.9),
+    }
     left = np.zeros(total, dtype="float32"); right = np.zeros(total, dtype="float32")
+    report = []
     for si, (name, g) in enumerate(WORLD.items()):
         src = K.load(K.find_sound(name))
         tr = loop_seamless(src, total, rng_off=0.13 * si)
         from scipy.signal import butter, lfilter
         b, a = butter(4, 4500 / (SR / 2), btype="low"); tr = lfilter(b, a, tr).astype("float32")
         tr *= g
-        sl, sr_ = K.spatialize(tr, 12.0 if "forest" in name else 9.0, -30.0 + si * 35.0)
+        S_ = WORLD_POS[name]
+        sl, sr_ = PH.place(tr, SR, S_, LIS)
+        # 1/r se level gira — makeup se wapas (ratio same rehta hai)
+        sl = sl * 8.0; sr_ = sr_ * 8.0
         pad = total - len(sl)
         if pad > 0: sl = np.pad(sl, (0, pad)); sr_ = np.pad(sr_, (0, pad))
         left += sl[:total]; right += sr_[:total]
+        report.append((name, S_, LIS))
 
     # sfx
     fxl = np.zeros(total, dtype="float32"); fxr = np.zeros(total, dtype="float32")
@@ -131,6 +143,7 @@ def main():
     subprocess.run([K.FF, "-v", "quiet", "-y", "-i", str(wav), "-codec:a", "libmp3lame",
                     "-b:a", "192k", "-ac", "2", str(mp3)], check=True)
     json.dump({"lines": len(clips), "duration": round(total / SR, 1),
+               "physics": PH.scene_report(report),
                "f0": [(c["who"], round(c["f0"])) for c in clips if c["audio"] is not None][:40]},
               open(REPO / "tools" / f"{out_name}.json", "w"), ensure_ascii=False, indent=1)
     print("done:", mp3, round(mp3.stat().st_size / 1024), "KB", round(total / SR, 1), "s", flush=True)

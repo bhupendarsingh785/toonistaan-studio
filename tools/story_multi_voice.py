@@ -393,25 +393,46 @@ def prepare_text(text: str) -> str:
     return t
 
 
-def synth_chunked(text: str, cfg: dict, bhav: str, one) -> np.ndarray:
-    """Line ko natural tukdon me todo, har tukde ke baad sahi pause."""
-    hn = hindi_natural()
-    chunks = None
-    if hn:
-        try:
-            chunks = hn.naturalize(prepare_text(text))
-        except Exception:
-            chunks = None
-    if not chunks:
-        return one(prepare_text(text))
+def split_sentences(text: str):
+    """Sirf vakya ke ant par todo. 'थी'/'था' jaise aakhri shabd alag nahi hone chahiye —
+    pehle naturalize() har 10 shabd par todta tha, isi se adhoora/ruk-ruk lagta tha."""
+    import re
+    t = text.strip()
+    parts = re.split(r"(?<=[।?!;])\s+", t)
     out = []
-    for ch in chunks:
-        seg = one(ch["text"])
-        out.append(seg)
-        pause = float(ch.get("pause_after") or 0.0)
-        if pause > 0:
-            out.append(np.zeros(int(pause * SR), dtype="float32"))
-    return np.concatenate(out) if out else one(prepare_text(text))
+    for seg in parts:
+        seg = seg.strip()
+        if not seg:
+            continue
+        if len(seg.split()) > 26 and "," in seg:
+            buf = ""
+            for piece in [x.strip() for x in seg.split(",") if x.strip()]:
+                cand = (buf + ", " + piece) if buf else piece
+                if len(cand.split()) > 22 and buf:
+                    out.append(buf + ",")
+                    buf = piece
+                else:
+                    buf = cand
+            if buf:
+                out.append(buf)
+        else:
+            out.append(seg)
+    merged = []
+    for seg in out:
+        if merged and len(seg.split()) <= 2:
+            merged[-1] = merged[-1].rstrip("।?!;,") + " " + seg
+        else:
+            merged.append(seg)
+    return merged
+
+
+def synth_chunked(text: str, cfg: dict, bhav: str, one) -> np.ndarray:
+    pieces = []
+    for seg in split_sentences(prepare_text(text)):
+        pieces.append(one(seg))
+        end = seg.rstrip()[-1:] if seg.strip() else ""
+        pieces.append(np.zeros(int((0.34 if end in "।?!;." else 0.14) * SR), dtype="float32"))
+    return np.concatenate(pieces) if pieces else one(prepare_text(text))
 
 
 def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
