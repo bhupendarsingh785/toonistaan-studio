@@ -637,6 +637,11 @@ def main() -> int:
             continue
         src = load(find_sound(name))
         tr = loop_seamless(src, total, rng_off=0.11 * si)
+        # asli duniya ki awaaz chubhti nahi — 6.5 kHz ke upar halka lowpass.
+        # Naap: bina filter bed ka HF>6k 32% tha (awaaz se bhi zyada) = buzz.
+        from scipy.signal import butter, lfilter as _lf
+        _b, _a = butter(2, 6500 / (SR / 2), btype="low")
+        tr = _lf(_b, _a, tr).astype("float32")
         if dist == "river":
             tr = one_pole_lp(tr, curve(RIVER_CUT)).astype("float32")
         tr = tr * g
@@ -690,8 +695,8 @@ def main() -> int:
     pres = np.interp(np.arange(total), np.arange(len(pres)) * win, pres)
     duck = (1.0 - 0.38 * pres).astype("float32")
 
-    bedl = (left * 0.42 + fxl * 0.50) * duck + tl
-    bedr = (right * 0.42 + fxr * 0.50) * duck + tr_
+    bedl = (left * 0.30 + fxl * 0.45) * duck + tl
+    bedr = (right * 0.30 + fxr * 0.45) * duck + tr_
     vl = voice
     vr = voice
     ml = vl + bedl
