@@ -118,9 +118,13 @@ function draw(t){
   const walkPx=t*speed*pxPerM;
   const cx=W*0.30 + (walkPx%260);
   const ph=t*Math.PI*speed/stride;
-  person(cx, H*0.885, 1.0, '#05070b', ph, false);
 
   fogBand(H*0.70, 200, 0.28, S.fog);
+  // kirdaar fog ke BAAD — saaf dikhe, halka rim light
+  x.save();
+  x.shadowColor='rgba(190,215,245,0.55)'; x.shadowBlur=26;
+  person(cx, H*0.93, 1.55, '#04060a', ph, false);
+  x.restore();
   if(SCENE!=='corridor') fireflies(t, 60);
   // vignette
   const vg=x.createRadialGradient(W/2,H/2,H*0.30,W/2,H/2,H*0.86);
