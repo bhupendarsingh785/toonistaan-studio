@@ -783,6 +783,13 @@ def main() -> int:
     vr = voice
     ml = vl + bedl
     mr = vr + bedr
+    # master me bass thoda kam (naap: 0-300 Hz 35% tha, insaan me 15%)
+    from scipy.signal import lfilter as _lf3
+    _lb, _la = _bq("lowshelf", 220, 0.7, -5.0) if False else (None, None)
+    from scipy.signal import butter as _bt2
+    _hb, _ha = _bt2(2, 240 / (SR / 2), btype="low")
+    ml = ml - 0.55 * _lf3(_hb, _ha, ml)
+    mr = mr - 0.55 * _lf3(_hb, _ha, mr)
     peak = max(float(np.max(np.abs(ml))), float(np.max(np.abs(mr)))) + 1e-9
     ml = np.tanh(np.clip(ml, -1.4, 1.4) * 0.85) / np.tanh(0.85)
     mr = np.tanh(np.clip(mr, -1.4, 1.4) * 0.85) / np.tanh(0.85)
