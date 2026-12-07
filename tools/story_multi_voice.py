@@ -23,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import wave
 from pathlib import Path
 
@@ -250,7 +251,29 @@ def sarvam_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
             return load(p)
         except Exception as exc:  # noqa: BLE001
             last = exc
-    raise RuntimeError(f"sarvam fail: {last}")
+            msg = str(exc)
+            if "400" in msg:
+                # kharab akshar / bahut lamba text -> saaf karke chhota bhejo
+                import re as _re
+                t = _re.sub(r"[^\u0900-\u097F\s,.!?;:\-]", "", text).strip()
+                payload["text"] = t[:240] if t else "…"
+                try:
+                    req2 = urllib.request.Request(
+                        "https://api.sarvam.ai/text-to-speech",
+                        data=json.dumps(payload).encode(),
+                        headers={"api-subscription-key": key, "Content-Type": "application/json"})
+                    with urllib.request.urlopen(req2, timeout=120) as r2:
+                        d2 = json.loads(r2.read().decode())
+                    a2 = base64.b64decode((d2.get("audios") or [""])[0])
+                    if len(a2) > 5000:
+                        p2 = WORK / "sarvam.wav"; p2.write_bytes(a2); return load(p2)
+                except Exception as exc2:  # noqa: BLE001
+                    last = exc2
+            elif "429" in msg:
+                time.sleep(3)
+    # de do khaali (render ruke nahi) — line log me chhap jayegi
+    print(f"   [skip] sarvam: {str(last)[:80]}", flush=True)
+    return np.zeros(int(0.4 * SR), dtype="float32")
 
 
 def indicf5_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
