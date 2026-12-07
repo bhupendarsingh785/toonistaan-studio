@@ -74,15 +74,31 @@ function hut(x,z,s,lit){
 scene.add(hut(-7,-6,1.25,true));
 scene.add(hut(6.5,-9,1.0,false));
 scene.add(hut(-16,-13,0.85,false));
-// walking figure (silhouette)
+// walking figure — insaan jaisa (sir, dhad, baazu, taang, dupatta)
 const fig=new THREE.Group();
-const fMat=new THREE.MeshStandardMaterial({color:0x05070a,roughness:1});
-const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.32,0.95,4,8),fMat); torso.position.y=1.25; fig.add(torso);
-const head=new THREE.Mesh(new THREE.SphereGeometry(0.26,16,16),fMat); head.position.y=1.95; fig.add(head);
-const legL=new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.72,4,6),fMat); legL.position.set(-0.16,0.5,0); fig.add(legL);
-const legR=legL.clone(); legR.position.x=0.16; fig.add(legR);
-fig.traverse(o=>o.castShadow=true);
+const skin=new THREE.MeshStandardMaterial({color:0x6b4a36,roughness:0.8});
+const cloth=new THREE.MeshStandardMaterial({color:0x8c2f39,roughness:0.9});
+const dark=new THREE.MeshStandardMaterial({color:0x1a1d24,roughness:1});
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.30,0.80,6,12),cloth);
+torso.position.y=1.22; fig.add(torso);
+const skirt=new THREE.Mesh(new THREE.ConeGeometry(0.42,0.95,12),cloth);
+skirt.position.y=0.62; fig.add(skirt);
+const head=new THREE.Mesh(new THREE.SphereGeometry(0.21,20,20),skin);
+head.position.y=1.92; fig.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(0.225,20,20,0,Math.PI*2,0,Math.PI*0.62),dark);
+hair.position.y=1.94; fig.add(hair);
+const armL=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.62,4,8),cloth);
+armL.position.set(-0.34,1.20,0); fig.add(armL);
+const armR=armL.clone(); armR.position.x=0.34; fig.add(armR);
+const legL=new THREE.Mesh(new THREE.CapsuleGeometry(0.085,0.55,4,8),dark);
+legL.position.set(-0.12,0.32,0); fig.add(legL);
+const legR=legL.clone(); legR.position.x=0.12; fig.add(legR);
+const shawl=new THREE.Mesh(new THREE.PlaneGeometry(0.85,1.05,8,8),new THREE.MeshStandardMaterial({color:0xb8464f,roughness:1,side:THREE.DoubleSide}));
+shawl.position.set(0,1.25,-0.28); fig.add(shawl);
+fig.traverse(o=>{if(o.isMesh)o.castShadow=true;});
 scene.add(fig);
+// rim light — silhai saaf dikhe
+const rim=new THREE.PointLight(0x88b4ff,6,14); rim.position.set(-4,3,6); scene.add(rim);
 // fireflies
 const flyGeo=new THREE.BufferGeometry();
 const N=140, fp=new Float32Array(N*3);
@@ -101,6 +117,7 @@ window.setTime=(t)=>{
   fig.position.set(-11+walk,0,3.5);
   const s=Math.sin(t*6.2);
   legL.rotation.x=s*0.55; legR.rotation.x=-s*0.55;
+  armL.rotation.x=-s*0.42; armR.rotation.x=s*0.42;
   fig.position.y=Math.abs(Math.sin(t*6.2))*0.05;
   flies.rotation.y=t*0.03;
   flies.material.opacity=0.55+0.35*Math.sin(t*1.7);
