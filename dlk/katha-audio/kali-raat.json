@@ -1,0 +1,192 @@
+{
+ "lines": 271,
+ "duration": 868.1,
+ "physics": [
+  {
+   "source": "forest_deciduous",
+   "distance_m": 21.71,
+   "azimuth_deg": -41.2,
+   "gain": 0.0461,
+   "delay_ms": 63.3,
+   "air_cutoff_hz": 4582
+  },
+  {
+   "source": "crickets_night_stereo",
+   "distance_m": 11.46,
+   "azimuth_deg": 37.9,
+   "gain": 0.0959,
+   "delay_ms": 33.4,
+   "air_cutoff_hz": 7202
+  },
+  {
+   "source": "wind_blowing",
+   "distance_m": 30.96,
+   "azimuth_deg": 3.8,
+   "gain": 0.0291,
+   "delay_ms": 90.3,
+   "air_cutoff_hz": 3449
+  }
+ ],
+ "f0": [
+  [
+   "narrator",
+   99
+  ],
+  [
+   "narrator",
+   97
+  ],
+  [
+   "narrator",
+   100
+  ],
+  [
+   "narrator",
+   107
+  ],
+  [
+   "narrator",
+   94
+  ],
+  [
+   "narrator",
+   95
+  ],
+  [
+   "narrator",
+   102
+  ],
+  [
+   "narrator",
+   101
+  ],
+  [
+   "narrator",
+   97
+  ],
+  [
+   "narrator",
+   89
+  ],
+  [
+   "narrator",
+   101
+  ],
+  [
+   "narrator",
+   95
+  ],
+  [
+   "narrator",
+   106
+  ],
+  [
+   "narrator",
+   90
+  ],
+  [
+   "narrator",
+   93
+  ],
+  [
+   "naina",
+   213
+  ],
+  [
+   "dadi",
+   201
+  ],
+  [
+   "narrator",
+   99
+  ],
+  [
+   "dadi",
+   188
+  ],
+  [
+   "narrator",
+   121
+  ],
+  [
+   "narrator",
+   113
+  ],
+  [
+   "narrator",
+   95
+  ],
+  [
+   "narrator",
+   92
+  ],
+  [
+   "narrator",
+   103
+  ],
+  [
+   "narrator",
+   101
+  ],
+  [
+   "narrator",
+   97
+  ],
+  [
+   "naina",
+   252
+  ],
+  [
+   "narrator",
+   93
+  ],
+  [
+   "naina",
+   282
+  ],
+  [
+   "narrator",
+   79
+  ],
+  [
+   "naina",
+   201
+  ],
+  [
+   "narrator",
+   84
+  ],
+  [
+   "narrator",
+   101
+  ],
+  [
+   "narrator",
+   90
+  ],
+  [
+   "narrator",
+   102
+  ],
+  [
+   "narrator",
+   108
+  ],
+  [
+   "narrator",
+   93
+  ],
+  [
+   "narrator",
+   158
+  ],
+  [
+   "naina",
+   220
+  ],
+  [
+   "narrator",
+   95
+  ]
+ ]
+}

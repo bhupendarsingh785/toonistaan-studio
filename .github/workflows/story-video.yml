@@ -1,0 +1,32 @@
+name: story video (3d shots)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".video-trigger"]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q playwright numpy scipy
+          python -m playwright install --with-deps chromium
+      - name: render
+        env:
+          FPS: "24"
+          OUT: tools/story-video.mp4
+          SHOTS: ${{ vars.SHOTS_JSON || '[{"set":"village","dur":24},{"set":"jungle","dur":18},{"set":"river","dur":16},{"set":"room","dur":16},{"set":"station","dur":18}]' }}
+        run: python tools/render_story.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: story-video
+          path: tools/story-video.mp4
+          if-no-files-found: error
+          retention-days: 14
