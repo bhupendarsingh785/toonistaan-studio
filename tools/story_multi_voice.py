@@ -389,7 +389,7 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
         y = trim(y)
         y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
         y = light_eq(y, presence=3.0)
-        y = humanize_voice(y, seed=hash(cfg.get("voice", "x")) % 97)
+        y = humanize_voice(y, breath_level=0.003, wet=0.0, seed=hash(cfg.get("voice", "x")) % 97)
         return (y * gain).astype("float32")
     if ENGINE == "indicf5o":
         script = REPO / "tools" / "indicf5_official.py"
@@ -423,7 +423,7 @@ def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
             z = trim(z)
             z = z / (np.max(np.abs(z)) + 1e-9) * 0.9
             z = light_eq(z, presence=2.0)
-            return humanize_voice(z, seed=hash(cfg.get("speaker", "x")) % 97)
+            return humanize_voice(z, breath_level=0.003, wet=0.0, seed=hash(cfg.get("speaker", "x")) % 97)
         y = synth_chunked(text, cfg, bhav, _one)
         return (y * gain).astype("float32")
     spoken = normalize_hi(text)   # h-spell hata diya: smoothness > clarity
@@ -777,19 +777,16 @@ def main() -> int:
     pres = np.interp(np.arange(total), np.arange(len(pres)) * win, pres)
     duck = (1.0 - 0.38 * pres).astype("float32")
 
-    bedl = (left * 0.26 + fxl * 0.42) * duck + tl
-    bedr = (right * 0.26 + fxr * 0.42) * duck + tr_
+    bedl = (left * 0.20 + fxl * 0.36) * duck + tl
+    bedr = (right * 0.20 + fxr * 0.36) * duck + tr_
     vl = voice
     vr = voice
     ml = vl + bedl
     mr = vr + bedr
-    # master me bass thoda kam (naap: 0-300 Hz 35% tha, insaan me 15%)
-    from scipy.signal import lfilter as _lf3
-    _lb, _la = _bq("lowshelf", 220, 0.7, -5.0) if False else (None, None)
-    from scipy.signal import butter as _bt2
-    _hb, _ha = _bt2(2, 240 / (SR / 2), btype="low")
-    ml = ml - 0.55 * _lf3(_hb, _ha, ml)
-    mr = mr - 0.55 * _lf3(_hb, _ha, mr)
+    # master bass control — asli lowshelf biquad (pehle "signal - lowpass" hack tha,
+    # jo phase bigaad kar jhrrrana paida karta tha)
+    ml = shelf(ml, "low", 220, -5.0)
+    mr = shelf(mr, "low", 220, -5.0)
     peak = max(float(np.max(np.abs(ml))), float(np.max(np.abs(mr)))) + 1e-9
     ml = np.tanh(np.clip(ml, -1.4, 1.4) * 0.85) / np.tanh(0.85)
     mr = np.tanh(np.clip(mr, -1.4, 1.4) * 0.85) / np.tanh(0.85)
