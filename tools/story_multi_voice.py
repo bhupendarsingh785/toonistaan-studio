@@ -45,17 +45,17 @@ CAST = {
                "lowg": 0.0, "highg": 5.5,
                "speaker": "ratan_hi_latenight_warm", "pitch": 0.0, "pace": 1.00,
                "ref": "arjun-voice/arjun-ref-25s.wav",
-               "ref_text": "indicf5/references/raghav-ref.txt"},
+               "ref_text": "indicf5/references/raghav-ref.txt", "mms_semis": -1.5},
     "champa": {"voice": "priyamvada", "semitones": +2.5, "ls": 0.98, "pause": 0.28,
                "lowg": -3.0, "highg": 0.5,
                "speaker": "chhavi_hi_kids", "pitch": 0.06, "pace": 1.02,
                "ref": "indicf5/references/bachcha.wav",
-               "ref_text": "indicf5/references/bachcha.txt"},
+               "ref_text": "indicf5/references/bachcha.txt", "mms_semis": 4.5},
     "guruji": {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
                "lowg": -24.0, "highg": 3.0,
                "speaker": "shubh_hi_stories_dramatic", "pitch": -0.26, "pace": 0.93,
                "ref": "indicf5/references/madhur.wav",
-               "ref_text": "indicf5/references/madhur.txt"},
+               "ref_text": "indicf5/references/madhur.txt", "mms_semis": -3.5},
 }
 
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
@@ -264,6 +264,38 @@ def indicf5_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
     return load(out)
 
 
+_MMS = [None]
+
+
+def mms_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
+    """facebook/mms-tts-hin — Meta ka Hindi VITS. Gated nahi, token nahi chahiye.
+    Ek hi speaker hai, isliye kirdaar rate + sur se bante hain."""
+    import torch
+    from transformers import AutoTokenizer, VitsModel
+    if _MMS[0] is None:
+        _MMS[0] = (AutoTokenizer.from_pretrained("facebook/mms-tts-hin"),
+                   VitsModel.from_pretrained("facebook/mms-tts-hin"))
+        _MMS[0][1].eval()
+    tok, model = _MMS[0]
+    _, rate_d, _ = BHAV.get(bhav, BHAV["neutral"])
+    model.config.speaking_rate = float(cfg.get("ls", 1.0)) * rate_d
+    with torch.no_grad():
+        wav = model(**tok(text, return_tensors="pt")).waveform[0].numpy()
+    import soundfile as sf
+    p = WORK / "mms.wav"
+    sf.write(p, wav, model.config.sampling_rate)
+    y = load(p)
+    semis = float(cfg.get("mms_semis", 0.0))
+    if abs(semis) >= 0.5:
+        r = 2 ** (semis / 12.0)
+        out = WORK / "mms_shift.wav"
+        subprocess.run([FF, "-v", "quiet", "-y", "-i", str(p), "-af",
+                        f"aresample={SR},asetrate={int(SR * r)},aresample={SR},atempo={1.0 / r:.6f}",
+                        "-ar", str(SR), "-ac", "1", str(out)], check=True)
+        y = load(out)
+    return y
+
+
 _XTTS = [None]
 
 
@@ -298,6 +330,12 @@ def xtts_say(text: str, cfg: dict, bhav: str) -> np.ndarray:
 
 def synth(text: str, cfg: dict, bhav: str) -> np.ndarray:
     pitch_d, rate_d, gain = BHAV.get(bhav, BHAV["neutral"])
+    if ENGINE == "mms":
+        y = mms_say(normalize_hi(text), cfg, bhav)
+        y = trim(y)
+        y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
+        y = natural_eq(y, cfg.get("lowg", 0.0) - 4.0, 10.0)
+        return (y * gain).astype("float32")
     if ENGINE == "indicf5o":
         script = REPO / "tools" / "indicf5_official.py"
         ref = (REPO / cfg["ref"]).resolve()
