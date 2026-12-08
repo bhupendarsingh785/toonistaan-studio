@@ -4,6 +4,7 @@
 <script>
 const cv=document.getElementById('c'), x=cv.getContext('2d');
 const W=1280,H=720;
+const clock={t:0};
 const q=new URLSearchParams(location.search);
 const SCENE=q.get('s')||'village';
 const rnd=(s)=>{let v=Math.sin(s*127.1)*43758.5453;return v-Math.floor(v);};
