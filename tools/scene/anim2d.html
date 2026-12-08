@@ -13,11 +13,22 @@ function fogBand(y,h,alpha,col){ const g=x.createLinearGradient(0,y,0,y+h);
   g.addColorStop(0,`rgba(${col},0)`); g.addColorStop(0.5,`rgba(${col},${alpha})`); g.addColorStop(1,`rgba(${col},0)`);
   x.fillStyle=g; x.fillRect(0,y,W,h); }
 
-function pine(cx,base,sc,col){ x.fillStyle=col; x.beginPath();
-  x.moveTo(cx,base-sc*180); x.lineTo(cx-sc*34,base); x.lineTo(cx+sc*34,base); x.closePath(); x.fill();
-  for(let i=1;i<4;i++){ const yy=base-i*sc*42;
-    x.beginPath(); x.moveTo(cx,yy-sc*70); x.lineTo(cx-sc*46,yy); x.lineTo(cx+sc*46,yy); x.closePath(); x.fill(); }
-  x.fillRect(cx-sc*5,base-6,sc*10,sc*14); }
+function pine(cx,base,sc,col,tilt){
+  // teen tone: gehra, beech, halka kinara — flat triangle nahi lagta
+  const t=tilt||0;
+  const layer=(yy,w,hh,c)=>{ x.fillStyle=c; x.beginPath();
+    x.moveTo(cx+Math.sin(t)*hh*0.5, yy-hh);
+    x.lineTo(cx-w+Math.sin(t)*2, yy); x.lineTo(cx+w+Math.sin(t)*2, yy);
+    x.closePath(); x.fill(); };
+  x.fillStyle='#0a0f14'; x.fillRect(cx-sc*5,base-8,sc*10,sc*16);
+  layer(base, sc*40, sc*70, col);
+  for(let i=1;i<4;i++){ const yy=base-i*sc*40;
+    layer(yy, sc*44-i*sc*3, sc*62, col);
+    // halka kinara (chaand ki roshni)
+    x.fillStyle='rgba(150,190,230,0.10)';
+    x.beginPath(); x.moveTo(cx+Math.sin(t)*20, yy-sc*62);
+    x.lineTo(cx-sc*22+i*sc*2, yy); x.lineTo(cx-sc*10+i*sc*2, yy); x.closePath(); x.fill();
+  } }
 
 function hut(cx,base,sc,col,lit){
   x.fillStyle=col;
@@ -36,8 +47,8 @@ function person(cx,base,sc,ph,flip,opt){
   const cloth=opt.cloth||'#c0392b', clothD=opt.clothD||'#96271c';
   const hair=opt.hair||'#1b1410';
   x.save(); x.translate(cx,base); x.scale(flip?-sc:sc,sc);
-  const sw=Math.sin(ph)*0.42, aw=Math.sin(ph)*0.30, bob=Math.abs(Math.sin(ph))*1.5;
-  x.translate(0,-bob);
+  const sw=Math.sin(ph)*0.46, aw=Math.sin(ph+Math.PI)*0.34, bob=Math.abs(Math.sin(ph))*2.4;
+  x.translate(0,-bob); x.rotate(Math.sin(ph)*0.012);   // halka jhoolna
   const HIP=-62, SH=-112, HEADY=-128;
 
   // pair (paayal ke saath)
@@ -63,10 +74,10 @@ function person(cx,base,sc,ph,flip,opt){
   x.moveTo(-15,SH+2); x.lineTo(15,SH+2); x.lineTo(13,HIP-2); x.lineTo(-13,HIP-2); x.closePath(); x.fill();
   // haath
   for(const side of [-1,1]){
-    x.save(); x.translate(side*14,SH+4); x.rotate(side===1?aw:-aw);
-    x.fillStyle=cloth; x.fillRect(-4,0,8,34);        // sleeve
-    x.fillStyle=skin; x.fillRect(-3.5,34,7,18);      // forearm
-    x.beginPath(); x.arc(0,54,4,0,Math.PI*2); x.fill(); // haath
+    x.save(); x.translate(side*16,SH+2); x.rotate(side===1?aw:-aw);
+    x.fillStyle=cloth; x.fillRect(-4.2,0,8.4,30);      // sleeve
+    x.fillStyle=skin; x.fillRect(-3.6,30,7.2,20);      // forearm
+    x.fillStyle=skinD; x.beginPath(); x.arc(0,53,4.2,0,Math.PI*2); x.fill(); // haath
     x.restore();
   }
   // gardan
@@ -143,7 +154,7 @@ function draw(t){
 
   // mid trees
   for(let i=0;i<22;i++){ const px=((i*76 - p2)%(W+180))-90;
-    pine(px, H*0.74, 0.55+rnd(i)*0.25, S.mid); }
+    pine(px, H*0.74, 0.55+rnd(i)*0.25, S.mid, (rnd(i+5)-0.5)*0.06); }
   fogBand(H*0.58, 170, 0.20, S.fog);
 
   if(SCENE==='village'){
@@ -160,7 +171,7 @@ function draw(t){
 
   // near trees (fast parallax)
   for(let i=0;i<7;i++){ const px=((i*230 - p3)%(W+300))-150;
-    pine(px, H*0.96, 1.25+rnd(i+3)*0.5, S.near); }
+    pine(px, H*0.96, 1.25+rnd(i+3)*0.5, S.near, (rnd(i+9)-0.5)*0.05); }
 
   // character walks with correct stride (physics: speed 1.15 m/s, stride 0.72 m)
   const speed=1.15, stride=0.72, pxPerM=54;
