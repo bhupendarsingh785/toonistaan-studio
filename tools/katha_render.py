@@ -25,10 +25,16 @@ K.CAST.update({
     "virendra": {"voice": "pratham", "ls": 1.00, "lowg": -10, "highg": 0, "speaker": "ratan_hi_latenight_warm", "pitch": -0.28, "pace": 1.02},
     "master":   {"voice": "pratham", "ls": 1.00, "lowg": -6, "highg": 0, "speaker": "shubh_hi_stories_dramatic", "pitch": 0.02, "pace": 1.00},
     "police":   {"voice": "pratham", "ls": 1.00, "lowg": -8, "highg": 0, "speaker": "shubh_hi_stories_dramatic", "pitch": -0.08, "pace": 0.98},
+    # --- "aakhiri sawaari" ---
+    "ramesh":   {"voice": "rohan", "ls": 0.98, "lowg": -4, "highg": 0, "speaker": "ratan_hi_latenight_warm", "pitch": -0.15, "pace": 0.94},
+    "aurat":    {"voice": "priyamvada", "ls": 1.02, "lowg": -6, "highg": 0, "speaker": "simran_hi_narration", "pitch": -0.05, "pace": 0.84},
+    "aadmi":    {"voice": "rohan", "ls": 0.98, "lowg": -5, "highg": 0, "speaker": "ratan_hi_latenight_warm", "pitch": -0.20, "pace": 0.90},
+    "beti":     {"voice": "priyamvada", "ls": 1.04, "lowg": -2, "highg": 0, "speaker": "chhavi_hi_kids", "pitch": 0.05, "pace": 1.02},
+    "chacha":   {"voice": "pratham", "ls": 1.00, "lowg": -8, "highg": 0, "speaker": "ratan_hi_latenight_warm", "pitch": -0.25, "pace": 0.96},
 })
 
 # duniya — gaon, raat, jungle
-WORLD = {"forest_deciduous": 0.26, "crickets_night_stereo": 0.24, "wind_blowing": 0.10}
+WORLD = {"crickets_night_stereo": 0.30, "wind_blowing": 0.14}
 SFX_FILE = {
     "हूऊऊऊ... आऽऽऽ...": ("wolf", 0.55),
     "टक... टक... टक...": ("wood_knock", 0.55),
