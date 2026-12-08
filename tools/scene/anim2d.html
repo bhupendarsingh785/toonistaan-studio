@@ -28,10 +28,25 @@ function makeFogTile(){
 function fogScroll(y,h,alpha,t,speed){
   if(!FOGTILE) FOGTILE=makeFogTile();
   const off=-((t*speed)%FOGTILE.width);
-  x.save(); x.globalAlpha=alpha;
-  x.drawImage(FOGTILE,off,y,FOGTILE.width,h);
-  x.drawImage(FOGTILE,off+FOGTILE.width,y,FOGTILE.width,h);
-  x.restore();
+  // hard rectangle na dikhe — upar-neeche falloff
+  if(!window.__FOGMASK){
+    const mc=document.createElement('canvas'); mc.width=8; mc.height=256;
+    const mg=mc.getContext('2d');
+    const gr=mg.createLinearGradient(0,0,0,256);
+    gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(0.35,'rgba(0,0,0,1)');
+    gr.addColorStop(0.65,'rgba(0,0,0,1)'); gr.addColorStop(1,'rgba(0,0,0,0)');
+    mg.fillStyle=gr; mg.fillRect(0,0,8,256);
+    window.__FOGMASK=mc;
+  }
+  const lay=window.__FOGLAYER||(window.__FOGLAYER=(()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;})());
+  const lg=lay.getContext('2d');
+  lg.clearRect(0,0,W,H);
+  lg.drawImage(FOGTILE,off,y,FOGTILE.width,h);
+  lg.drawImage(FOGTILE,off+FOGTILE.width,y,FOGTILE.width,h);
+  lg.globalCompositeOperation='destination-in';
+  lg.drawImage(window.__FOGMASK,0,y,W,h);
+  lg.globalCompositeOperation='source-over';
+  x.save(); x.globalAlpha=alpha; x.drawImage(lay,0,0); x.restore();
 }
 function fogBand(y,h,alpha,col){ const g=x.createLinearGradient(0,y,0,y+h);
   g.addColorStop(0,`rgba(${col},0)`); g.addColorStop(0.5,`rgba(${col},${alpha})`); g.addColorStop(1,`rgba(${col},0)`);
@@ -76,69 +91,56 @@ function hut(cx,base,sc,col,lit){
 }
 
 function person(cx,base,sc,ph,flip,opt){
-  // rang wala cartoon kirdaar — chehra, aankhein, saree, haath-pair
+  // SIDE VIEW (profile) — chalte waqt yahi sahi lagta hai
   const skin=opt.skin||'#e8b48c', skinD=opt.skinD||'#c9926b';
-  const cloth=opt.cloth||'#c0392b', clothD=opt.clothD||'#96271c';
+  const cloth=opt.cloth||'#c0392b', clothD=opt.clothD||'#8e2a20';
   const hair=opt.hair||'#1b1410';
   x.save(); x.translate(cx,base); x.scale(flip?-sc:sc,sc);
-  const sw=Math.sin(ph)*0.46, aw=Math.sin(ph+Math.PI)*0.34, bob=Math.abs(Math.sin(ph))*2.4;
-  x.translate(0,-bob); x.rotate(Math.sin(ph)*0.012);   // halka jhoolna
-  const HIP=-62, SH=-112, HEADY=-128;
+  const sw=Math.sin(ph), bob=Math.abs(Math.sin(ph))*2.2;
+  x.translate(0,-bob);
+  const HIP=-64, SH=-116, HEADY=-132;
 
-  // pair (paayal ke saath)
-  for(const side of [-1,1]){
-    x.save(); x.translate(side*7,HIP); x.rotate(side===1?sw:-sw);
-    x.fillStyle=skin; x.fillRect(-4.5,0,9,52);
-    x.fillStyle=skinD; x.fillRect(-5,52,11,9);       // paer
-    x.fillStyle='#d4af37'; x.fillRect(-5,44,10,2.5); // paayal
+  // do taang — ek aage, ek peeche (profile walk)
+  const legs=[{a:sw*0.55, z:1},{a:-sw*0.55, z:0}];
+  for(const L of legs){
+    x.save(); x.translate(0,HIP); x.rotate(L.a);
+    x.fillStyle=L.z?'#d9a97f':'#c08c63';           // aage wali taang roshan
+    x.fillRect(-5,0,10,56);
+    x.fillStyle='#8a5a3a'; x.fillRect(-6,56,13,7);  // paer
     x.restore();
   }
-  // saree (neeche chaudi, pleats)
+  // saree — profile me peeche ki taraf failti hai
   x.fillStyle=cloth; x.beginPath();
-  x.moveTo(-12,SH+4); x.lineTo(12,SH+4); x.lineTo(17,HIP+6); x.lineTo(13,2);
-  x.lineTo(-13,2); x.lineTo(-17,HIP+6); x.closePath(); x.fill();
+  x.moveTo(-13,SH+4); x.lineTo(11,SH+4); x.lineTo(16,HIP+8);
+  x.lineTo(13,4); x.lineTo(-14,4); x.lineTo(-18,HIP+8); x.closePath(); x.fill();
   // pleats
-  x.strokeStyle=clothD; x.lineWidth=1.2;
-  for(let i=-2;i<=2;i++){ x.beginPath(); x.moveTo(i*5,HIP-6); x.lineTo(i*6.5,4); x.stroke(); }
-  // pallu (dupatta kandhe se)
+  x.strokeStyle=clothD; x.lineWidth=1.1;
+  for(let i=-2;i<=2;i++){ x.beginPath(); x.moveTo(i*4.5,HIP-4); x.lineTo(i*6,4); x.stroke(); }
+  // pallu — kandhe se peeche latakta
   x.fillStyle=clothD; x.beginPath();
-  x.moveTo(-13,SH+2); x.lineTo(-2,SH+6); x.lineTo(-6,HIP+2); x.lineTo(-17,HIP-2); x.closePath(); x.fill();
-  // blouse
-  x.fillStyle=cloth; x.beginPath();
-  x.moveTo(-15,SH+2); x.lineTo(15,SH+2); x.lineTo(13,HIP-2); x.lineTo(-13,HIP-2); x.closePath(); x.fill();
-  // haath
-  for(const side of [-1,1]){
-    x.save(); x.translate(side*16,SH+2); x.rotate(side===1?aw:-aw);
-    x.fillStyle=cloth; x.fillRect(-4.2,0,8.4,30);      // sleeve
-    x.fillStyle=skin; x.fillRect(-3.6,30,7.2,20);      // forearm
-    x.fillStyle=skinD; x.beginPath(); x.arc(0,53,4.2,0,Math.PI*2); x.fill(); // haath
-    x.restore();
-  }
+  x.moveTo(-10,SH+2); x.lineTo(2,SH+6); x.lineTo(-2,HIP+4); x.lineTo(-15,HIP); x.closePath(); x.fill();
+  // ek haath (profile) — ulti disha me jhoolta
+  x.save(); x.translate(4,SH+6); x.rotate(-sw*0.38);
+  x.fillStyle=cloth; x.fillRect(-4,0,8,28);
+  x.fillStyle=skin; x.fillRect(-3.4,28,7,20);
+  x.fillStyle=skinD; x.beginPath(); x.arc(0,50,4,0,Math.PI*2); x.fill();
+  x.restore();
   // gardan
-  x.fillStyle=skinD; x.fillRect(-4.5,HEADY+9,9,9);
-  // sir
-  x.fillStyle=skin; x.beginPath(); x.ellipse(0,HEADY,11.5,13.5,0,0,Math.PI*2); x.fill();
-  // baal
-  x.fillStyle=hair; x.beginPath();
-  x.ellipse(0,HEADY-4,12.5,11,0,Math.PI,Math.PI*2); x.fill();
-  x.beginPath(); x.arc(-9.5,HEADY-8,5.5,0,Math.PI*2); x.fill();   // jooda
-  x.fillRect(-12.5,HEADY-4,3.5,10); x.fillRect(9,HEADY-4,3.5,10);
-  // aankhein
-  x.fillStyle='#fff';
-  x.beginPath(); x.ellipse(-4.2,HEADY+1,2.4,2.0,0,0,Math.PI*2); x.fill();
-  x.beginPath(); x.ellipse(4.2,HEADY+1,2.4,2.0,0,0,Math.PI*2); x.fill();
-  x.fillStyle='#20140e';
-  x.beginPath(); x.arc(-4.2,HEADY+1,1.15,0,Math.PI*2); x.fill();
-  x.beginPath(); x.arc(4.2,HEADY+1,1.15,0,Math.PI*2); x.fill();
-  // bhaunh
-  x.strokeStyle=hair; x.lineWidth=1.3;
-  x.beginPath(); x.moveTo(-6.6,HEADY-2.4); x.lineTo(-2.2,HEADY-3.1); x.stroke();
-  x.beginPath(); x.moveTo(2.2,HEADY-3.1); x.lineTo(6.6,HEADY-2.4); x.stroke();
-  // naak + hoth
-  x.strokeStyle=skinD; x.lineWidth=1;
-  x.beginPath(); x.moveTo(0,HEADY+3); x.lineTo(-0.8,HEADY+5.4); x.stroke();
-  x.strokeStyle='#8e3b34'; x.lineWidth=1.6;
-  x.beginPath(); x.moveTo(-2.6,HEADY+8); x.quadraticCurveTo(0,HEADY+9.6,2.6,HEADY+8); x.stroke();
+  x.fillStyle=skinD; x.fillRect(-4,HEADY+9,8,10);
+  // sir (profile) — thodi si naak
+  x.fillStyle=skin; x.beginPath(); x.ellipse(0,HEADY,11,13,0,0,Math.PI*2); x.fill();
+  x.beginPath(); x.moveTo(10,HEADY-1); x.lineTo(13.5,HEADY+3); x.lineTo(10,HEADY+4); x.closePath(); x.fill();
+  // baal — sir ke peeche aur jooda
+  x.fillStyle=hair; x.beginPath(); x.ellipse(-2,HEADY-4,12,11,0,Math.PI*0.85,Math.PI*2.15); x.fill();
+  x.beginPath(); x.arc(-10,HEADY-6,5.5,0,Math.PI*2); x.fill();
+  // ek aankh (profile)
+  x.fillStyle='#fff'; x.beginPath(); x.ellipse(5.5,HEADY+0.5,2.3,1.9,0,0,Math.PI*2); x.fill();
+  x.fillStyle='#20140e'; x.beginPath(); x.arc(6.2,HEADY+0.5,1.1,0,Math.PI*2); x.fill();
+  x.strokeStyle=hair; x.lineWidth=1.2;
+  x.beginPath(); x.moveTo(3.4,HEADY-2.6); x.lineTo(7.6,HEADY-2.9); x.stroke();
+  // hoth
+  x.strokeStyle='#8e3b34'; x.lineWidth=1.5;
+  x.beginPath(); x.moveTo(6.5,HEADY+7.6); x.lineTo(10,HEADY+7.2); x.stroke();
   x.restore();
 }
 
