@@ -59,6 +59,21 @@ CAST = {
                "ref_text": "indicf5/references/madhur.txt", "mms_semis": -5.0},
 }
 
+# --- "कमरा नंबर नौ" ke liye (10 Dec 2026) ---
+CAST["narrator"] = {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.34,
+                    "lowg": -24.0, "highg": 3.0, "speaker": "shubh_hi_stories_dramatic",
+                    "pitch": -0.10, "pace": 0.96}
+CAST["vinod"] = {"voice": "rohan", "semitones": 0.0, "ls": 1.0, "pause": 0.28,
+                 "lowg": 0.0, "highg": 5.5, "speaker": "ratan_hi_latenight_warm",
+                 "pitch": -0.12, "pace": 0.98}
+CAST["buddha"] = {"voice": "pratham", "semitones": -1.0, "ls": 1.05, "pause": 0.36,
+                  "lowg": -24.0, "highg": 3.0, "speaker": "ratan_hi_latenight_warm",
+                  "pitch": -0.30, "pace": 0.82}
+CAST["ghost"] = {"voice": "pratham", "semitones": -1.0, "ls": 1.08, "pause": 0.55,
+                 "lowg": -24.0, "highg": 1.5, "speaker": "ratan_hi_latenight_warm",
+                 "pitch": -0.42, "pace": 0.70}
+
+
 # bhaav — sur (pitch), raftaar (rate), zor (gain). Halke rakhe gaye hain.
 BHAV = {
     # (sur semitone, raftaar, zor)  — ab poora, halka nahi

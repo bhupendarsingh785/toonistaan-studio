@@ -1,0 +1,33 @@
+name: kamra nau audio
+on:
+  workflow_dispatch:
+  push:
+    paths: [".kamra-trigger"]
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy scipy imageio-ffmpeg
+      - name: render
+        env:
+          STORY_ENGINE: sarvam
+          KATHA_SCRIPT: ${{ github.workspace }}/stories/kamra-nau.json
+          KATHA_OUT: kamra-nau
+          VISUAL_REPO_ROOT: ${{ github.workspace }}
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+          SARVAM_API_KEY_2: ${{ secrets.SARVAM_API_KEY_2 }}
+          SARVAM_API_KEY_3: ${{ secrets.SARVAM_API_KEY_3 }}
+        run: python tools/katha_render.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kamra-audio
+          path: |
+            tools/kamra-nau.mp3
+            tools/kamra-nau.json
+          if-no-files-found: error
