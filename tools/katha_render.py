@@ -148,7 +148,18 @@ def main():
     mp3 = REPO / "tools" / f"{out_name}.mp3"
     subprocess.run([K.FF, "-v", "quiet", "-y", "-i", str(wav), "-codec:a", "libmp3lame",
                     "-b:a", "192k", "-ac", "2", str(mp3)], check=True)
+    # per-line timeline — video ko line-by-line sync karne ke liye
+    timeline = []
+    for c in clips:
+        dur = (len(c["audio"]) if c["audio"] is not None else int(0.9 * SR)) / SR
+        timeline.append({
+            "i": c["i"], "who": c["who"], "text": c["text"],
+            "start": round(c["start"] / SR, 3),
+            "end": round((c["start"] / SR) + dur, 3),
+            "dur": round(dur, 3),
+        })
     json.dump({"lines": len(clips), "duration": round(total / SR, 1),
+               "timeline": timeline,
                "physics": PH.scene_report(report),
                "f0": [(c["who"], round(c["f0"])) for c in clips if c["audio"] is not None][:40]},
               open(REPO / "tools" / f"{out_name}.json", "w"), ensure_ascii=False, indent=1)

@@ -1,0 +1,184 @@
+{
+ "lines": 91,
+ "duration": 588.9,
+ "physics": [
+  {
+   "source": "crickets_night_stereo",
+   "distance_m": 11.46,
+   "azimuth_deg": 37.9,
+   "gain": 0.0959,
+   "delay_ms": 33.4,
+   "air_cutoff_hz": 7202
+  },
+  {
+   "source": "wind_blowing",
+   "distance_m": 30.96,
+   "azimuth_deg": 3.8,
+   "gain": 0.0291,
+   "delay_ms": 90.3,
+   "air_cutoff_hz": 3449
+  }
+ ],
+ "f0": [
+  [
+   "narrator",
+   99
+  ],
+  [
+   "narrator",
+   103
+  ],
+  [
+   "narrator",
+   103
+  ],
+  [
+   "narrator",
+   94
+  ],
+  [
+   "narrator",
+   99
+  ],
+  [
+   "narrator",
+   94
+  ],
+  [
+   "narrator",
+   95
+  ],
+  [
+   "narrator",
+   86
+  ],
+  [
+   "narrator",
+   97
+  ],
+  [
+   "aurat",
+   204
+  ],
+  [
+   "narrator",
+   97
+  ],
+  [
+   "narrator",
+   84
+  ],
+  [
+   "narrator",
+   97
+  ],
+  [
+   "narrator",
+   97
+  ],
+  [
+   "narrator",
+   104
+  ],
+  [
+   "narrator",
+   93
+  ],
+  [
+   "ramesh",
+   160
+  ],
+  [
+   "narrator",
+   94
+  ],
+  [
+   "narrator",
+   119
+  ],
+  [
+   "narrator",
+   102
+  ],
+  [
+   "narrator",
+   102
+  ],
+  [
+   "narrator",
+   99
+  ],
+  [
+   "narrator",
+   98
+  ],
+  [
+   "ramesh",
+   154
+  ],
+  [
+   "aurat",
+   159
+  ],
+  [
+   "aurat",
+   186
+  ],
+  [
+   "narrator",
+   98
+  ],
+  [
+   "narrator",
+   86
+  ],
+  [
+   "ramesh",
+   146
+  ],
+  [
+   "narrator",
+   82
+  ],
+  [
+   "narrator",
+   99
+  ],
+  [
+   "narrator",
+   108
+  ],
+  [
+   "aurat",
+   185
+  ],
+  [
+   "narrator",
+   106
+  ],
+  [
+   "narrator",
+   93
+  ],
+  [
+   "narrator",
+   122
+  ],
+  [
+   "narrator",
+   88
+  ],
+  [
+   "narrator",
+   101
+  ],
+  [
+   "narrator",
+   78
+  ],
+  [
+   "narrator",
+   90
+  ]
+ ]
+}
