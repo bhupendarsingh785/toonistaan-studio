@@ -49,7 +49,11 @@ def scan() -> dict:
         if SECRET_FILES.search(rel):
             secret_files.append(rel)
             continue
-        if f.suffix.lower() in SKIP_EXT or f.stat().st_size > 2_000_000:
+        try:
+            size = f.stat().st_size
+        except OSError:
+            continue          # 30 Dec fix: file disk par nahi (sparse checkout) — crash nahi
+        if f.suffix.lower() in SKIP_EXT or size > 2_000_000:
             continue
         try:
             text = f.read_text(encoding="utf-8", errors="ignore")

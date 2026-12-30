@@ -209,48 +209,307 @@ def main() -> int:
         print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
 
+# ================ v2 API (30 Dec 2026) ================
+# capability registry -> plan -> run (retry + ledger) -> bus messages -> sudhaar report
+import concurrent.futures as _cf
+import re as _re
+from collections import Counter
+from dataclasses import asdict, dataclass, field
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+BUS = ROOT / "knowledge" / "engine-bus"
+CORE_ENGINES = ["edge", "elevenlabs", "piper", "espeak"]
 
-# ---------------- defaults + galti ledger (system_check inhe maangta hai)
-CORE_ENGINES = ("piper", "espeak", "edge", "elevenlabs")
+
+def registry_path() -> Path:
+    return BUS / "engines.json"
+
+
+@dataclass
+class Capability:
+    name: str
+    emotions: list = field(default_factory=lambda: ["neutral"])
+    speed: float = 1.0
+    cost: float = 0.0
+    offline: bool = False
+    healthy: bool = True
+    note: str = ""
+
+
+@dataclass
+class Part:
+    character: str
+    emotion: str
+    text: str
+    engine: str = ""
+
+
+def _bus() -> Path:
+    BUS.mkdir(parents=True, exist_ok=True)
+    return BUS
+
+
+def _load() -> dict:
+    p = registry_path()
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
+def _save(d: dict) -> None:
+    p = registry_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def register(cap: Capability) -> Capability:
+    d = _load()
+    d[cap.name] = asdict(cap)
+    _save(d)
+    return cap
+
+
+def engines() -> list:
+    return [Capability(**v) for v in _load().values()]
+
+
+def status() -> dict:
+    caps = engines()
+    return {"engines": len(caps), "list": [asdict(c) for c in caps]}
+
+
+_DEFAULTS = [
+    Capability("edge", ["neutral", "khushi", "dukh", "gussa", "vismay", "pyaar"], 1.0, 0.2, False),
+    Capability("elevenlabs", ["neutral", "khushi", "dukh", "gussa", "vismay", "pyaar", "rona"],
+               0.9, 1.0, False),
+    Capability("piper", ["neutral"], 2.0, 0.0, True),
+    Capability("espeak", ["neutral"], 3.0, 0.0, True),
+    Capability("sarvam", ["neutral", "khushi", "dukh", "gussa", "vismay", "pyaar"], 1.1, 0.3, False,
+               note="paanchva saathi (core nahi)"),
+]
 
 
 def ensure_defaults() -> list:
-    """Bus ko shuru karo: registry me chaaron engine hon, bus file bani ho.
+    """Registry khali ho to 5 default engine (4 core + sarvam) daalo. Idempotent."""
+    d = _load()
+    if not d:
+        for c in _DEFAULTS:
+            d[c.name] = asdict(c)
+        _save(d)
+    return engines()
 
-    Idempotent — jitni baar chalao, kuch bigadta nahi. Return: engine caps ki list
-    (name, offline, key, quality) — system_check isi ko dekhta hai.
-    """
-    from collections import namedtuple
-    Cap = namedtuple("Cap", "name offline key quality hindi clone")
-    for name in CORE_ENGINES:
-        REGISTRY.setdefault(name, {
-            "kind": "unknown", "offline": False, "key": True,
-            "quality": 0.5, "speed": 0.5, "hindi": True, "clone": False,
-            "use": [], "note": "default (config nahi mila)",
-        })
-    BUS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    if not BUS_FILE.exists():
-        BUS_FILE.write_text("", encoding="utf-8")
-    return [Cap(n, bool(e.get("offline")), bool(e.get("key")), float(e.get("quality", 0.5)),
-                bool(e.get("hindi")), bool(e.get("clone")))
-            for n, e in REGISTRY.items()]
+
+# ---------------- script -> parts
+_EMO_WORDS = {
+    "dukh": ["दुख", "तकलीफ", "दर्द", "उदास", "रोना", "आँसू", "रोती", "रोने"],
+    "gussa": ["गुस्सा", "क्रोध", "नाराज़", "चिल्ला", "चुप रहो"],
+    "khushi": ["खुश", "हँस", "हंस", "आनंद", "मज़ा"],
+    "vismay": ["वाह", "अरे", "आश्चर्य", "हैरान"],
+    "pyaar": ["प्यार", "प्यारी", "बेटा", "माँ"],
+}
+
+
+def _detect_emotion(text: str) -> str:
+    for emo, words in _EMO_WORDS.items():
+        for w in words:
+            if w in text:
+                return emo
+    return "neutral"
+
+
+def _split_long(text: str, max_chars: int) -> list:
+    text = text.strip()
+    if len(text) <= max_chars:
+        return [text] if text else []
+    chunks, cur = [], ""
+    for piece in _re.split(r"(?<=।)\s*", text):
+        if not piece.strip():
+            continue
+        if len(cur) + len(piece) <= max_chars:
+            cur = (cur + " " + piece).strip()
+        else:
+            if cur:
+                chunks.append(cur)
+            while len(piece) > max_chars:
+                chunks.append(piece[:max_chars].strip())
+                piece = piece[max_chars:]
+            cur = piece.strip()
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def split_script(text: str, max_chars: int = 200) -> list:
+    """script -> [Part(character, emotion, text)]. Tag: 'किरदार [dukh]: ...' ya '[gussa] ...'."""
+    parts = []
+    for raw in str(text).splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        ch, emo, body = "sutradhar", "", line
+        if "]:" in line:
+            left, body = line.split("]:", 1)
+            if "[" in left:
+                ch, emo = left.split("[", 1)
+            else:
+                ch = left
+        elif line.startswith("[") and "]" in line:
+            emo, body = line[1:line.index("]")], line[line.index("]") + 1:].lstrip(": ")
+        elif ":" in line:
+            left, body = line.split(":", 1)
+            if 0 < len(left.strip()) <= 24:
+                ch = left.strip()
+        ch = (ch or "sutradhar").strip()
+        emo = (emo or "").strip() or _detect_emotion(body)
+        for piece in _split_long(body, max_chars):
+            parts.append(Part(character=ch, emotion=emo, text=piece))
+    return parts
+
+
+def _pick_engine(emo: str, caps: list, preferred: str = "") -> str:
+    if preferred and any(c.name == preferred and emo in c.emotions for c in caps):
+        return preferred
+    ok = [c for c in caps if emo in c.emotions]
+    if not ok:
+        ok = [c for c in caps if "neutral" in c.emotions] or list(caps)
+    ok.sort(key=lambda c: (c.cost, -c.speed))
+    return ok[0].name if ok else ""
+
+
+def plan(text: str, caps: list) -> list:
+    """Har part ko engine do: ek kirdaar = ek awaaz (engine), bhav ke hisaab se."""
+    parts = split_script(text)
+    voice = {}
+    for p in parts:
+        eng = _pick_engine(p.emotion, caps, voice.get(p.character, ""))
+        p.engine = eng
+        voice.setdefault(p.character, eng)
+    return parts
+
+
+# ---------------- ledger (galti + fix)
+def _ledger() -> Path:
+    return _bus() / "errors.jsonl"
+
+
+def _log(row: dict) -> None:
+    with _ledger().open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def sudhaar_report() -> dict:
-    """Kitni galtiyan bus par likhi hain (aur kaun si) — ledger ka saaf hisaab."""
     rows = []
-    if BUS_FILE.exists():
-        for line in BUS_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
-            line = line.strip()
-            if not line:
-                continue
+    if _ledger().exists():
+        for line in _ledger().read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.strip():
+                try:
+                    rows.append(json.loads(line))
+                except Exception:
+                    continue
+    errs = [r for r in rows if r.get("kind") == "error"]
+    fixes = [r for r in rows if r.get("kind") == "fix"]
+    return {"total": len(rows), "total_errors": len(errs),
+            "by_engine": dict(Counter(e.get("engine", "?") for e in errs)),
+            "fixed_by": dict(Counter(f.get("fixed_by", "?") for f in fixes))}
+
+
+# ---------------- run
+def run(text: str, out_dir: str, renderer=None, caps=None, workers: int = 1,
+        live: bool = False) -> dict:
+    """plan -> render (retry next engine) -> manifest.json."""
+    caps = caps or ensure_defaults()
+    parts = plan(text, caps)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    names = [c.name for c in caps]
+
+    def one(i_part):
+        i, p = i_part
+        path = str(out / f"part_{i:03d}.wav")
+        order = [p.engine] + [n for n in names if n != p.engine]
+        failed_eng = None
+        for eng in order:
             try:
-                rows.append(json.loads(line))
+                if live:
+                    from tools import engine_router as er
+                    ok, errs = er.render_line(p.text, p.character, path, eng, order[1:])
+                    ok = bool(ok)
+                else:
+                    if renderer is None:
+                        raise RuntimeError("renderer nahi diya")
+                    ok = bool(renderer(eng, p, path))
+            except Exception as exc:  # galti ledger me
+                ok = False
+                _log({"kind": "error", "engine": eng, "error": f"{type(exc).__name__}: {exc}",
+                      "character": p.character, "ts": round(time.time(), 3)})
+                failed_eng = failed_eng or eng
+                continue
+            if ok:
+                if failed_eng:
+                    _log({"kind": "fix", "engine": failed_eng, "fixed_by": eng,
+                          "character": p.character, "ts": round(time.time(), 3)})
+                return {"ok": True, "character": p.character, "emotion": p.emotion,
+                        "text": p.text, "engine": eng, "path": path}
+            _log({"kind": "error", "engine": eng, "error": "renderer False",
+                  "character": p.character, "ts": round(time.time(), 3)})
+            failed_eng = failed_eng or eng
+        return {"ok": False, "character": p.character, "emotion": p.emotion,
+                "text": p.text, "engine": p.engine, "path": path}
+
+    with _cf.ThreadPoolExecutor(max_workers=max(1, int(workers))) as ex:
+        res = list(ex.map(one, list(enumerate(parts))))
+
+    done = sum(1 for r in res if r["ok"])
+    manifest = {"done": done, "failed": len(res) - done, "parts": res}
+    (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1),
+                                        encoding="utf-8")
+    return {"done": done, "failed": len(res) - done, "workers": workers, "parts": len(res)}
+
+
+# ---------------- bus messages (agents apas me)
+def _msgs() -> Path:
+    return _bus() / "messages.jsonl"
+
+
+def send(frm: str, to: str, kind: str, payload: dict) -> dict:
+    msg = {"ts": round(time.time(), 3), "from": frm, "to": to, "kind": kind, "payload": payload}
+    with _msgs().open("a", encoding="utf-8") as f:
+        f.write(json.dumps(msg, ensure_ascii=False) + "\n")
+    return msg
+
+
+def inbox(name: str) -> list:
+    if not _msgs().exists():
+        return []
+    out = []
+    for line in _msgs().read_text(encoding="utf-8", errors="ignore").splitlines():
+        if line.strip():
+            try:
+                m = json.loads(line)
             except Exception:
                 continue
-    errs = [r for r in rows if str(r.get("kind", "")).lower() in ("error", "galti", "fail")]
-    return {"total": len(rows), "total_errors": len(errs),
-            "last_error": errs[-1] if errs else None}
+            if m.get("to") == name:
+                out.append(m)
+    return out
+
+
+def broadcast(frm: str, kind: str, payload: dict) -> list:
+    names = [c.name for c in engines()] or list(CORE_ENGINES)
+    return [send(frm, n, kind, payload) for n in names if n != frm]
+
+
+def heartbeat(name: str, healthy: bool = True, note: str = "") -> dict:
+    d = _load()
+    if name not in d:
+        d[name] = asdict(Capability(name=name))
+    d[name]["healthy"] = bool(healthy)
+    if note:
+        d[name]["note"] = note
+    _save(d)
+    return d[name]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

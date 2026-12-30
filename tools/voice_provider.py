@@ -780,6 +780,7 @@ def clean_text(text) -> str:
     t = str(text or "")
     t = "".join(ch if (ch >= " " or ch in "\n\t") else " " for ch in t)
     t = _re.sub(r"[ \t]{2,}", " ", t)
+    raw = t
     try:                                   # Hindi uchcharan: number/English/symbol theek
         from tools import hindi_text as _ht
         t = _ht.normalize(t)
@@ -789,6 +790,10 @@ def clean_text(text) -> str:
             t = _ht.normalize(t)
         except Exception:
             pass
+    # 30 Dec fix: normalize ne poora text uda diya (sirf English tha, jaise "abc"/"OK")
+    # -> to saaf kiya hua original wapas (control chars phir bhi hate hue hain)
+    if raw.strip() and not has_words(t):
+        t = raw
     return t.strip()
 
 

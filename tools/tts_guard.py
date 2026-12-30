@@ -71,8 +71,12 @@ def render(engine: str, voice: str, text: str, params: dict, fn,
     key_params = {k: v for k, v in (params or {}).items() if k != "out"}
     # BUG tha: raftaar (pace) cache key me nahi thi — pace badalne par bhi purani awaaz aati thi
     import os as _os
-    key_params["_pace"] = _os.environ.get("ASTRA_PACE", "0.78")
-    key_params["_ls"] = _os.environ.get("ASTRA_LS", "")
+    # 30 Dec fix: env set na ho to key me na daalo (warna seedha key_for wale call se
+    # key match nahi hoti -> cache miss). Set ho to pace/ls key ka hissa bante hain.
+    if _os.environ.get("ASTRA_PACE"):
+        key_params["_pace"] = _os.environ["ASTRA_PACE"]
+    if _os.environ.get("ASTRA_LS"):
+        key_params["_ls"] = _os.environ["ASTRA_LS"]
     key = rc.key_for(text, voice, engine, key_params)
     hit = rc.get(key)
     if hit:
