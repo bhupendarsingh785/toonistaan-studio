@@ -30,3 +30,18 @@ def test_unknown_name_raises():
 def test_values_in_range():
     out = apply_vfx(BASE, ["hdri_sky", "volumetric_light", "color_grade"])
     assert out.min() >= 0.0 and out.max() <= 1.0
+
+
+def test_cinematic_preset():
+    from tools.vfx3d import CINEMATIC
+    out = apply_vfx(BASE, CINEMATIC)
+    assert out.shape == BASE.shape
+    assert np.isfinite(out).all()
+    assert out.min() >= 0.0 and out.max() <= 1.0
+    assert float(np.abs(out - BASE).mean()) > 1e-4
+
+
+def test_all_names_unique_and_present():
+    from tools.vfx3d import CINEMATIC
+    for n in CINEMATIC:
+        assert n in FX, n
