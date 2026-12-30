@@ -9,7 +9,38 @@ import os, shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = Path(os.environ.get("ASTRA_TMP", ROOT / "tmp"))
+
+
+def _pick_base() -> Path:
+    """Bada disk chuno — /tmp kabhi nahi (wo chhota hai, 64 MB sandbox me).
+
+    30 Dec fix: repo khud /tmp ke andar ho (jaise sandbox /tmp/ts) to ROOT/tmp bhi
+    /tmp hi rehta hai -> test fail + disk chhoti. Ab candidates me se sabse zyada
+    khaali jagah wala chunte hain, jo /tmp ke bahar ho.
+    """
+    env = os.environ.get("ASTRA_TMP")
+    if env:
+        return Path(env)
+    cands = [ROOT / "tmp", Path("/scratch/astra-tmp"), Path.home() / ".astra-tmp",
+             Path("/var/tmp/astra-tmp")]
+    best, best_free = None, -1
+    for c in cands:
+        if str(c).startswith("/tmp"):
+            continue
+        try:
+            c.mkdir(parents=True, exist_ok=True)
+            f = shutil.disk_usage(str(c)).free
+        except Exception:
+            continue
+        if f > best_free:
+            best, best_free = c, f
+    if best is None:                      # kuch nahi mila — purana behaviour
+        best = ROOT / "tmp"
+        best.mkdir(parents=True, exist_ok=True)
+    return best
+
+
+BASE = _pick_base()
 
 
 def work_tmp(name: str = "work") -> Path:
