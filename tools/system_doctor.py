@@ -256,7 +256,9 @@ def c_activate():
         d = json.loads(txt)
         c = d["counts"]
         ok = c.get("BROKEN", 0) == 0
+        bad = [r.get("module") for r in d.get("rows", []) if r.get("status") == "BROKEN"]
         add("activation audit", "PASS" if ok else "FAIL",
+            (f"BROKEN: {bad[:5]} | " if bad else "") +
             f"ACTIVE {c.get('ACTIVE',0)} | READY {c.get('READY',0)} | NEEDS {c.get('NEEDS',0)} | "
             f"CLI {c.get('CLI',0)} | BROKEN {c.get('BROKEN',0)}")
     except Exception as e:
