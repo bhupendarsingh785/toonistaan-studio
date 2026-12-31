@@ -16,7 +16,13 @@ import soundfile as sf
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
 SR = 24000
-CACHE = Path("/scratch/work/mms_cache"); CACHE.mkdir(parents=True, exist_ok=True)
+CACHE = Path(os.environ.get("MMS_CACHE", "/scratch/work/mms_cache"))
+try:                       # 31 Dec: CI me /scratch nahi hota -> PermissionError; temp par girao
+    CACHE.mkdir(parents=True, exist_ok=True)
+except Exception:
+    import tempfile
+    CACHE = Path(tempfile.gettempdir()) / "mms_cache"
+    CACHE.mkdir(parents=True, exist_ok=True)
 CFG = {"गौरी": 205, "कमला": 186, "माई": 168, "मोहन": 275, "हरिदास": 104, "ऋषि": 96,
        "भेड़िया": 88, "सरपंच": 118, "वाचक": 112}
 _M = {}
