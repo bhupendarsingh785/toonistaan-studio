@@ -33,6 +33,56 @@
     "P1": 102,
     "P0": 0
    }
+  },
+  {
+   "counts": {
+    "P1-silent-swallow": 62,
+    "P2-nested-deep": 104,
+    "P2-range-len": 13,
+    "P1-global": 16,
+    "P2-marker": 18,
+    "P1-open-no-with": 39,
+    "P1-assert": 1,
+    "P0-dup-key": 1
+   },
+   "severity": {
+    "P1": 118,
+    "P2": 135,
+    "P0": 1
+   }
+  },
+  {
+   "counts": {
+    "P1-silent-swallow": 62,
+    "P2-nested-deep": 104,
+    "P2-range-len": 13,
+    "P1-global": 16,
+    "P2-marker": 18,
+    "P1-open-no-with": 39,
+    "P1-assert": 1,
+    "P0-dup-key": 1
+   },
+   "severity": {
+    "P1": 118,
+    "P2": 135,
+    "P0": 1
+   }
+  },
+  {
+   "counts": {
+    "P1-silent-swallow": 62,
+    "P2-nested-deep": 104,
+    "P2-range-len": 13,
+    "P1-global": 16,
+    "P2-marker": 18,
+    "P1-open-no-with": 39,
+    "P1-assert": 1
+   },
+   "severity": {
+    "P1": 118,
+    "P2": 135,
+    "P0": 0
+   }
   }
  ]
 }

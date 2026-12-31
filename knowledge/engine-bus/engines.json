@@ -1,0 +1,73 @@
+{
+ "edge": {
+  "name": "edge",
+  "emotions": [
+   "neutral",
+   "khushi",
+   "dukh",
+   "gussa",
+   "vismay",
+   "pyaar"
+  ],
+  "speed": 1.0,
+  "cost": 0.2,
+  "offline": false,
+  "healthy": true,
+  "note": ""
+ },
+ "elevenlabs": {
+  "name": "elevenlabs",
+  "emotions": [
+   "neutral",
+   "khushi",
+   "dukh",
+   "gussa",
+   "vismay",
+   "pyaar",
+   "rona"
+  ],
+  "speed": 0.9,
+  "cost": 1.0,
+  "offline": false,
+  "healthy": true,
+  "note": ""
+ },
+ "piper": {
+  "name": "piper",
+  "emotions": [
+   "neutral"
+  ],
+  "speed": 2.0,
+  "cost": 0.0,
+  "offline": true,
+  "healthy": true,
+  "note": ""
+ },
+ "espeak": {
+  "name": "espeak",
+  "emotions": [
+   "neutral"
+  ],
+  "speed": 3.0,
+  "cost": 0.0,
+  "offline": true,
+  "healthy": true,
+  "note": ""
+ },
+ "sarvam": {
+  "name": "sarvam",
+  "emotions": [
+   "neutral",
+   "khushi",
+   "dukh",
+   "gussa",
+   "vismay",
+   "pyaar"
+  ],
+  "speed": 1.1,
+  "cost": 0.3,
+  "offline": false,
+  "healthy": true,
+  "note": "paanchva saathi (core nahi)"
+ }
+}

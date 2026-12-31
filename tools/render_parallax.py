@@ -2,10 +2,13 @@
 """Depth-parallax shot render (asli 3D camera move, slideshow nahi)."""
 import asyncio, os, subprocess, sys
 from pathlib import Path
-from playwright.async_api import async_playwright
 
 
 def main():
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError as e:
+        print(f"{n}: playwright nahi — {e}"); return
     FPS=int(os.environ.get("FPS","24")); DUR=float(os.environ.get("DUR","12"))
     HTML=Path(__file__).parent/"scene"/"parallax.html"
     async def main():

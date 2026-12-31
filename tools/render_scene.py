@@ -2,10 +2,13 @@
 """three.js scene ko frame-by-frame render karke MP4 banao (Playwright)."""
 import asyncio, os, sys, subprocess
 from pathlib import Path
-from playwright.async_api import async_playwright
 
 
 def main():
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError as e:
+        print(f"{n}: playwright nahi — {e}"); return
     FPS = int(os.environ.get("SCENE_FPS", "24"))
     DUR = float(os.environ.get("SCENE_DUR", "12"))
     W, H = 1280, 720

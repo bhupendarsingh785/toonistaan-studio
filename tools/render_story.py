@@ -6,12 +6,15 @@ kadam ka waqt tay hota hai (physics_core.step_interval).
 """
 import asyncio, json, os, subprocess, sys
 from pathlib import Path
-from playwright.async_api import async_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import physics_core as PH
 
 
 def main():
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError as e:
+        print(f"{n}: playwright nahi — {e}"); return
     FPS = int(os.environ.get("FPS", "24"))
     W, H = 1280, 720
     HTML = Path(__file__).parent / "scene" / "story.html"
