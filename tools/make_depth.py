@@ -4,11 +4,16 @@ import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-import torch
-from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
 
 def main():
+    # 31 Dec: heavy imports lazy (CI me torch/transformers nahi -> import crash na ho)
+    try:
+        import torch
+        from transformers import AutoImageProcessor, AutoModelForDepthEstimation
+    except ImportError as e:
+        print(f"make_depth: chhodo — {e} (torch/transformers chahiye)")
+        return
     mid = "depth-anything/Depth-Anything-V2-Small-hf"
     proc = AutoImageProcessor.from_pretrained(mid)
     model = AutoModelForDepthEstimation.from_pretrained(mid).eval()
