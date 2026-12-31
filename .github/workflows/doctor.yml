@@ -18,6 +18,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install deps
-        run: pip install numpy imageio-ffmpeg soundfile scipy
+        run: pip install numpy imageio-ffmpeg soundfile scipy pillow
       - name: Run system doctor
         run: python tools/system_doctor.py
