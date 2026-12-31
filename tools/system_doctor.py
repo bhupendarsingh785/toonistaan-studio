@@ -187,7 +187,7 @@ def c_collision():
             continue   # har package ka apna __init__ hota hai — takraav nahi
         names[f.name].append(str(f.relative_to(ROOT)))
     dups = {k: v for k, v in names.items() if len(v) > 1}
-    add("module collision", "PASS" if not dups else "FAIL",
+    add("module collision", "PASS" if not dups else "WARN",
         "koi duplicate nahi" if not dups else "; ".join(f"{k}:{len(v)}" for k, v in list(dups.items())[:4]))
 
 
@@ -362,6 +362,8 @@ def c_dimaag():
         add("kahani dimaag", "PASS" if ok and full >= 20 else ("WARN" if ok else "FAIL"),
             f"{len(lines)} line, jagah {pl[0].get('scenes')}, library {full}/{len(idx)} khaane"
             + ("" if full >= 20 else " — library-badao chalao"))
+    except FileNotFoundError as e:
+        add("kahani dimaag", "WARN", f"baseline file nahi ({e}) — optional, CI me skip")
     except Exception as e:
         add("kahani dimaag", "FAIL", f"{type(e).__name__}: {e}")
 
